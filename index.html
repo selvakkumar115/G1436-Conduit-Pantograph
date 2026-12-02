@@ -110,20 +110,6 @@
             line-height: 1.7
         }
 
-        #overlay .dot {
-            display: inline-grid;
-            place-items: center;
-            width: 27px;
-            height: 27px;
-            border: 1px solid #4a91ad;
-            border-radius: 50%;
-            margin: 4px
-        }
-
-        #overlay .dot.active {
-            background: #00a6d2
-        }
-
         #gameHUD {
             position: fixed;
             top: 10px;
@@ -200,6 +186,19 @@
             display: none;
             z-index: 4
         }
+
+        #warning {
+            position: fixed;
+            top: 125px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffcf66;
+            font-weight: bold;
+            font-size: 14px;
+            text-shadow: 0 0 12px #ff8500;
+            display: none;
+            z-index: 3
+        }
     </style>
 </head>
 
@@ -209,12 +208,11 @@
         <div class="panel">
             <h1>CONDUIT<br>PANTOGRAPH</h1>
             <div class="subtitle">SUBSTATION ENGINEERING DIVISION · G1436</div>
-            <p class="small">Match opposite polarity conduits. Use the pantograph to zoom into blueprint targets and
-                restore the network.</p>
+            <p class="small">Restore the conduit network while avoiding unstable voltage surges.</p>
             <div class="info">
                 <div><strong>05</strong>MISSIONS</div>
-                <div><strong>⚡</strong>ENERGY</div>
-                <div><strong>⌕</strong>ZOOM SYSTEM</div>
+                <div><strong>⚡</strong>VOLTAGE SURGES</div>
+                <div><strong>⌕</strong>PANTOGRAPH ZOOM</div>
             </div>
             <label>DIFFICULTY </label>
             <select id="difficulty">
@@ -222,11 +220,9 @@
                 <option value="normal" selected>Normal</option>
                 <option value="hard">Hard</option>
             </select>
-            <div style="margin:15px"><span class="dot active">1</span><span class="dot">2</span><span
-                    class="dot">3</span><span class="dot">4</span><span class="dot">5</span></div>
-            <button class="primary" onclick="startGame()">START MISSION</button>
+            <p><button class="primary" onclick="startGame()">START MISSION</button></p>
             <p class="small">Move: WASD / Arrows · Connect: SPACE / Click<br>Zoom: Mouse Wheel / + and - · Pause: ESC ·
-                Sound: M · Restart: R</p>
+                Restart: R</p>
         </div>
     </div>
     <div id="gameHUD">
@@ -248,6 +244,7 @@
             </div>
         </div>
     </div>
+    <div id="warning">⚠ VOLTAGE SURGE DETECTED — MOVE AWAY!</div>
     <div id="toast"></div>
     <script>
         const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
@@ -255,9 +252,9 @@
         let level = 1, score = 0, energy = 100, combo = 1, connections = 0, cells = 0;
         let running = false, paused = false, gameOver = false, sound = true;
         let player = { x: 500, y: 520, r: 13, speed: 3.2 };
-        let blocks = [], hazards = [], barriers = [], particles = [], bridges = [];
+        let blocks = [], hazards = [], barriers = [], particles = [], bridges = [], surges = [];
         let scale = 1, keys = {}, difficulty = "normal", hazardSpeed = 1, drainRate = .025, bonus = 1;
-        let lastTime = 0, animationId = null;
+        let lastTime = 0, animationId = null, warningTime = 0, damageFlash = 0;
         const missions = [
             { name: "First Connection", target: 2, cells: 0 },
             { name: "Energy Collector", target: 2, cells: 2 },
@@ -272,14 +269,17 @@
             else { energy = 100; hazardSpeed = 1; drainRate = .025; bonus = 1.5 }
         }
         function createLevel() {
-            blocks = []; hazards = []; barriers = []; particles = []; bridges = [];
-            connections = 0; cells = 0; combo = 1; scale = 1;
+            blocks = []; hazards = []; barriers = []; particles = []; bridges = []; surges = [];
+            connections = 0; cells = 0; combo = 1; scale = 1; warningTime = 0;
             player.x = 500; player.y = 520;
             for (let i = 0; i < missions[level - 1].target + 2; i++) {
                 blocks.push({ x: 130 + (i % 3) * 350 + (Math.random() * 60 - 30), y: 120 + Math.floor(i / 3) * 180, polarity: i % 2 ? -1 : 1, active: true, pulse: Math.random() * 6 });
             }
             for (let i = 0; i < level + 1; i++)hazards.push({ x: 120 + i * 170, y: 300 + Math.random() * 100, dir: Math.random() > .5 ? 1 : -1, phase: Math.random() * 6 });
             for (let i = 0; i < level; i++)barriers.push({ x: 200 + i * 130, y: 400, width: 65, height: 12 });
+            for (let i = 0; i < Math.min(1 + level, 5); i++) {
+                surges.push({ x: 150 + i * 170, y: 200 + i % 2 * 180, dir: Math.random() > .5 ? 1 : -1, speed: (1 + level * .25) * hazardSpeed, phase: Math.random() * 6, warning: 0 });
+            }
         }
         function startGame() {
             configure(); level = 1; score = 0; gameOver = false; paused = false;
@@ -307,8 +307,22 @@
                 if (h.x < 50 || h.x > 950) h.dir *= -1;
                 h.phase += .08 * dt;
                 let hy = h.y + Math.sin(h.phase) * 35;
-                if (Math.hypot(player.x - h.x, player.y - hy) < 27) energy -= .25 * dt;
+                if (Math.hypot(player.x - h.x, player.y - hy) < 27) { energy -= .25 * dt; damageFlash = 8 }
             });
+            surges.forEach(s => {
+                s.x += s.dir * s.speed * dt;
+                if (s.x < 70 || s.x > 930) s.dir *= -1;
+                s.phase += .12 * dt;
+                s.warning = Math.max(0, s.warning - dt);
+                let sy = s.y + Math.sin(s.phase) * 65;
+                let distance = Math.hypot(player.x - s.x, player.y - sy);
+                if (distance < 105) s.warning = 12;
+                if (distance < 30) { energy -= .8 * dt; damageFlash = 12; player.x += (player.x - s.x) * .025; player.y += (player.y - sy) * .025 }
+            });
+            warningTime = Math.max(0, warningTime - dt);
+            if (surges.some(s => s.warning > 0)) { warningTime = 5; document.getElementById("warning").style.display = "block" }
+            else if (warningTime === 0) document.getElementById("warning").style.display = "none";
+            damageFlash = Math.max(0, damageFlash - dt);
             barriers.forEach(b => {
                 if (player.x > b.x && player.x < b.x + b.width && player.y > b.y - 12 && player.y < b.y + b.height + 12) player.y += player.y < b.y ? -1.5 * dt : 1.5 * dt;
             });
@@ -328,10 +342,10 @@
             let a = nearby[0], b = nearby.find(x => x !== a && x.polarity !== a.polarity);
             if (!b) { toast("Opposite polarities required"); return }
             a.active = false; b.active = false; a.cell = true; b.cell = true;
-            bridges.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, life: 1 });
+            bridges.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
             connections++; combo = Math.min(combo + 1, 5); score += Math.round(150 * combo * bonus); energy = Math.min(150, energy + 8);
             for (let i = 0; i < 24; i++)particles.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5, life: 30 });
-            toast("BLUEPRINT CONNECTION COMPLETE!");
+            toast("CONDUIT CONNECTED!");
             if (connections >= missions[level - 1].target && cells >= missions[level - 1].cells) setTimeout(nextLevel, 700);
             updateHUD();
         }
@@ -356,12 +370,10 @@
             let bg = ctx.createLinearGradient(0, 0, 1000, 650); bg.addColorStop(0, "#071629"); bg.addColorStop(1, "#102e43");
             ctx.fillStyle = bg; ctx.fillRect(0, 0, 1000, 650);
             drawGrid();
-            ctx.save();
-            ctx.translate(player.x, player.y); ctx.scale(scale, scale); ctx.translate(-player.x, -player.y);
-            drawBlueprint();
-            drawBarriers(); drawBlocks(); drawHazards(); drawBridges();
-            ctx.restore();
-            drawParticles(); drawPlayer();
+            ctx.save(); ctx.translate(player.x, player.y); ctx.scale(scale, scale); ctx.translate(-player.x, -player.y);
+            drawBlueprint(); drawBarriers(); drawBlocks(); drawHazards(); drawBridges(); drawSurges();
+            ctx.restore(); drawParticles(); drawPlayer();
+            if (damageFlash > 0) { ctx.fillStyle = "rgba(255,30,50," + (damageFlash / 50) + ")"; ctx.fillRect(0, 0, 1000, 650) }
             if (paused) drawPause(); if (gameOver) drawEnd();
         }
         function drawGrid() {
@@ -372,9 +384,7 @@
             ctx.fillStyle = "#357b91"; ctx.font = "bold 17px Arial"; ctx.fillText("SUBSTATION RELAY TRENCH", 35, 52);
         }
         function drawBlueprint() {
-            ctx.save(); ctx.setLineDash([8, 7]); ctx.strokeStyle = "#4ceaff66"; ctx.lineWidth = 2;
-            ctx.strokeRect(65, 90, 870, 500);
-            ctx.setLineDash([]); ctx.restore();
+            ctx.save(); ctx.setLineDash([8, 7]); ctx.strokeStyle = "#4ceaff66"; ctx.lineWidth = 2; ctx.strokeRect(65, 90, 870, 500); ctx.setLineDash([]); ctx.restore();
             ctx.fillStyle = "#62cce8"; ctx.font = "12px Arial"; ctx.fillText("PANTOGRAPH BLUEPRINT VIEW", 70, 112);
         }
         function drawBarriers() {
@@ -385,17 +395,27 @@
                 if (!b.active && b.collected) return;
                 if (!b.active) { ctx.fillStyle = "#48ffbd"; ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI * 2); ctx.fill(); return }
                 b.pulse += .04; let color = b.polarity === 1 ? "#25cfff" : "#ff5b9b";
-                ctx.shadowBlur = 14; ctx.shadowColor = color; ctx.fillStyle = color;
-                ctx.beginPath(); ctx.arc(b.x, b.y, 15 + Math.sin(b.pulse) * 2, 0, Math.PI * 2); ctx.fill();
-                ctx.shadowBlur = 0; ctx.fillStyle = "#071629"; ctx.font = "bold 18px Arial"; ctx.textAlign = "center";
-                ctx.fillText(b.polarity === 1 ? "+" : "−", b.x, b.y + 6); ctx.textAlign = "left";
+                ctx.shadowBlur = 14; ctx.shadowColor = color; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(b.x, b.y, 15 + Math.sin(b.pulse) * 2, 0, Math.PI * 2); ctx.fill();
+                ctx.shadowBlur = 0; ctx.fillStyle = "#071629"; ctx.font = "bold 18px Arial"; ctx.textAlign = "center"; ctx.fillText(b.polarity === 1 ? "+" : "−", b.x, b.y + 6); ctx.textAlign = "left";
             });
         }
         function drawHazards() {
             hazards.forEach(h => {
-                let y = h.y + Math.sin(h.phase) * 35; ctx.shadowBlur = 18; ctx.shadowColor = "#ffad38";
-                ctx.strokeStyle = "#ffbd4b"; ctx.lineWidth = 4; ctx.beginPath();
+                let y = h.y + Math.sin(h.phase) * 35; ctx.shadowBlur = 18; ctx.shadowColor = "#ffad38"; ctx.strokeStyle = "#ffbd4b"; ctx.lineWidth = 4; ctx.beginPath();
                 ctx.moveTo(h.x - 14, y - 13); ctx.lineTo(h.x + 5, y); ctx.lineTo(h.x - 6, y + 8); ctx.lineTo(h.x + 14, y + 17); ctx.stroke(); ctx.shadowBlur = 0;
+            });
+        }
+        function drawSurges() {
+            surges.forEach(s => {
+                let y = s.y + Math.sin(s.phase) * 65;
+                ctx.save();
+                if (s.warning > 0) {
+                    ctx.strokeStyle = "#ffbf45"; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.arc(s.x, y, 105, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+                }
+                ctx.shadowBlur = 25; ctx.shadowColor = "#ff9b35"; ctx.strokeStyle = "#fff0a0"; ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.moveTo(s.x - 28, y - 28); ctx.lineTo(s.x + 5, y - 5); ctx.lineTo(s.x - 12, y + 8); ctx.lineTo(s.x + 28, y + 28); ctx.stroke();
+                ctx.strokeStyle = "#ff9a30"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - 28, y - 28); ctx.lineTo(s.x + 5, y - 5); ctx.lineTo(s.x - 12, y + 8); ctx.lineTo(s.x + 28, y + 28); ctx.stroke();
+                ctx.restore();
             });
         }
         function drawBridges() {
@@ -408,41 +428,29 @@
             particles.forEach(p => { ctx.fillStyle = "#65efff"; ctx.globalAlpha = Math.max(0, p.life / 30); ctx.fillRect(p.x, p.y, 4, 4); ctx.globalAlpha = 1 });
         }
         function drawPlayer() {
-            ctx.shadowBlur = 20; ctx.shadowColor = "#fff"; ctx.fillStyle = "#fff";
-            ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+            ctx.shadowBlur = 20; ctx.shadowColor = "#fff"; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
             ctx.strokeStyle = "#54eaff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 5, 0, Math.PI * 2); ctx.stroke();
             ctx.fillStyle = "#8cefff"; ctx.font = "11px Arial"; ctx.textAlign = "center"; ctx.fillText("ENGINEER", player.x, player.y - 23); ctx.textAlign = "left";
         }
         function drawPause() {
-            ctx.fillStyle = "#020817c9"; ctx.fillRect(0, 0, 1000, 650); ctx.fillStyle = "#70eaff";
-            ctx.textAlign = "center"; ctx.font = "bold 48px Arial"; ctx.fillText("MISSION PAUSED", 500, 280);
+            ctx.fillStyle = "#020817c9"; ctx.fillRect(0, 0, 1000, 650); ctx.fillStyle = "#70eaff"; ctx.textAlign = "center"; ctx.font = "bold 48px Arial"; ctx.fillText("MISSION PAUSED", 500, 280);
             ctx.font = "18px Arial"; ctx.fillStyle = "#d3e9f5"; ctx.fillText("Press ESC or click RESUME to continue", 500, 325); ctx.textAlign = "left";
         }
         function drawEnd() {
-            ctx.fillStyle = "#020817d9"; ctx.fillRect(0, 0, 1000, 650); ctx.textAlign = "center";
-            ctx.fillStyle = gameOver ? "#ff718e" : "#6effd0"; ctx.font = "bold 48px Arial";
-            ctx.fillText(gameOver ? "POWER FAILURE" : "NETWORK RESTORED", 500, 280);
-            ctx.fillStyle = "#e4f6ff"; ctx.font = "22px Arial"; ctx.fillText("FINAL SCORE: " + Math.floor(score), 500, 330);
+            ctx.fillStyle = "#020817d9"; ctx.fillRect(0, 0, 1000, 650); ctx.textAlign = "center"; ctx.fillStyle = gameOver ? "#ff718e" : "#6effd0"; ctx.font = "bold 48px Arial";
+            ctx.fillText(gameOver ? "POWER FAILURE" : "NETWORK RESTORED", 500, 280); ctx.fillStyle = "#e4f6ff"; ctx.font = "22px Arial"; ctx.fillText("FINAL SCORE: " + Math.floor(score), 500, 330);
             ctx.font = "16px Arial"; ctx.fillText("Press R to restart", 500, 375); ctx.textAlign = "left";
         }
         function togglePause() {
-            if (!running || gameOver) return;
-            paused = !paused; document.getElementById("pauseBtn").textContent = paused ? "▶ RESUME" : "Ⅱ PAUSE";
+            if (!running || gameOver) return; paused = !paused; document.getElementById("pauseBtn").textContent = paused ? "▶ RESUME" : "Ⅱ PAUSE";
         }
-        function endGame(won) {
-            gameOver = true; toast(won ? "ALL MISSIONS COMPLETED!" : "ENERGY DEPLETED");
-        }
+        function endGame(won) { gameOver = true; toast(won ? "ALL MISSIONS COMPLETED!" : "ENERGY DEPLETED") }
         function toast(message) {
-            let t = document.getElementById("toast"); t.textContent = message; t.style.display = "block";
-            clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => t.style.display = "none", 1600);
+            let t = document.getElementById("toast"); t.textContent = message; t.style.display = "block"; clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => t.style.display = "none", 1600);
         }
-        function restart() {
-            if (!running) return;
-            document.getElementById("difficulty").value = difficulty; startGame();
-        }
-        function changeScale(amount) {
-            scale = Math.max(.65, Math.min(1.8, scale + amount)); updateHUD();
-        }
+        function restart() { if (!running) return; document.getElementById("difficulty").value = difficulty; startGame() }
+        function changeScale(amount) { scale = Math.max(.65, Math.min(1.8, scale + amount)); updateHUD() }
         window.addEventListener("keydown", e => {
             let k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = true;
             if (k === " ") { e.preventDefault(); connect() }
@@ -452,12 +460,8 @@
             if (k === "+" || k === "=") changeScale(.1);
             if (k === "-") changeScale(-.1);
         });
-        window.addEventListener("keyup", e => {
-            let k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = false;
-        });
-        canvas.addEventListener("wheel", e => {
-            e.preventDefault(); changeScale(e.deltaY < 0 ? .08 : -.08);
-        }, { passive: false });
+        window.addEventListener("keyup", e => { let k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = false });
+        canvas.addEventListener("wheel", e => { e.preventDefault(); changeScale(e.deltaY < 0 ? .08 : -.08) }, { passive: false });
         canvas.addEventListener("click", () => { if (running && !paused && !gameOver) connect() });
     </script>
 </body>
