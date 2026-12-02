@@ -33,12 +33,53 @@
         const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
         let W, H, level = 1, state = "menu", blocks = [], bridges = [], surges = [], barriers = [], walls = [], effects = [];
         let selected = null, dragging = false, energy = 100, score = 0, time = 0;
-        let scale = 1, targetScale = 1, warning = 0, rotation = 0, shock = 0;
+        let scale = 1, targetScale = 1, warning = 0, audio = null, lastAlarm = 0;
+        const blue = "#36baff", red = "#ff5275", green = "#35ffc0", gold = "#ffc45a";
         const goals = [2, 3, 4, 4, 5];
         const names = ["Training Relay", "Surge Corridor", "Dual Conduit", "Voltage Maze", "Master Substation"];
-        const blue = "#36baff", red = "#ff5275", green = "#35ffc0", gold = "#ffc45a";
+
         function resize() { canvas.width = W = innerWidth; canvas.height = H = innerHeight }
         addEventListener("resize", resize); resize();
+
+        /* AUDIO ENGINE */
+        function initAudio() {
+            if (!audio) {
+                audio = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audio.state === "suspended") audio.resume();
+        }
+        function tone(freq, duration, type = "sine", volume = .08, slide = 0) {
+            if (!audio) return;
+            const osc = audio.createOscillator();
+            const gain = audio.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audio.currentTime);
+            if (slide) osc.frequency.linearRampToValueAtTime(slide, audio.currentTime + duration);
+            gain.gain.setValueAtTime(volume, audio.currentTime);
+            gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + duration);
+            osc.connect(gain); gain.connect(audio.destination);
+            osc.start(); osc.stop(audio.currentTime + duration);
+        }
+        function connectSound() {
+            tone(440, .12, "sine", .09, 700);
+            setTimeout(() => tone(880, .2, "triangle", .07, 1100), 100);
+        }
+        function shockSound() {
+            tone(120, .25, "sawtooth", .12, 45);
+            tone(600, .12, "square", .035, 180);
+        }
+        function warningSound() {
+            tone(520, .16, "square", .035, 390);
+        }
+        function winSound() {
+            [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .3, "sine", .08), i * 150));
+        }
+        function loseSound() {
+            tone(300, .35, "triangle", .09, 180);
+            setTimeout(() => tone(180, .5, "triangle", .08, 80), 250);
+        }
+        function clickSound() { tone(650, .07, "sine", .04, 450) }
+
         function text(t, x, y, s = 16, c = "#eaf8ff", a = "left") {
             ctx.fillStyle = c; ctx.font = "bold " + s + "px Arial"; ctx.textAlign = a; ctx.fillText(t, x, y);
         }
@@ -51,7 +92,7 @@
         }
         function start() {
             state = "playing"; blocks = []; bridges = []; surges = []; barriers = []; walls = []; effects = [];
-            energy = 100; time = 0; scale = 1; targetScale = 1; rotation = 0; shock = 0;
+            energy = 100; time = 0; scale = 1; targetScale = 1;
             for (let i = 0; i < goals[level - 1]; i++) {
                 let y = H * (.36 + i * .28 / goals[level - 1]);
                 blocks.push({ x: W * .15, y, p: "blue", health: 100 });
@@ -149,9 +190,10 @@
             ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#030914"; ctx.fillRect(0, 0, W, H); grid();
             if (state === "menu") {
                 text("CONDUIT PANTOGRAPH", W / 2, H * .30, 38, blue, "center");
-                text("ADVANCED COLLISION SYSTEM", W / 2, H * .39, 18, gold, "center");
-                text("Avoid voltage hazards and protect your conduit blocks.", W / 2, H * .47, 16, "white", "center");
+                text("ELECTRICAL SOUND SYSTEM", W / 2, H * .39, 18, gold, "center");
+                text("Connect polarity blocks and restore the substation.", W / 2, H * .47, 16, "white", "center");
                 button("START MISSION", W / 2 - 100, H * .57, 200, 50);
+                text("SOUND ENABLES AFTER YOUR FIRST CLICK", W / 2, H * .70, 12, "#8ebbd1", "center");
             }
             if (state === "playing") {
                 scale += (targetScale - scale) * .12;
@@ -183,17 +225,19 @@
             return walls.some(w => x > w.x - 22 && x < w.x + w.w + 22 && y > w.y - 22 && y < w.y + w.h + 22);
         }
         function down(x, y) {
-            if (state === "menu") { start(); return }
-            if (state === "complete") { level = 1; score = 0; start(); return }
+            initAudio();
+            if (state === "menu") { clickSound(); start(); return }
+            if (state === "complete") { clickSound(); level = 1; score = 0; start(); return }
             if (state === "win") {
-                if (level === 5 && y > H * .60) { state = "complete"; return }
-                if (level < 5 && y > H * .64) { level++; start(); return }
-                if (y > H * .54) start(); return;
+                if (level === 5 && y > H * .60) { clickSound(); state = "complete"; return }
+                if (level < 5 && y > H * .64) { clickSound(); level++; start(); return }
+                if (y > H * .54) { clickSound(); start() } return;
             }
-            if (state === "lose") { start(); return }
+            if (state === "lose") { clickSound(); start(); return }
             if (state !== "playing") return;
             selected = blocks.find(b => Math.hypot(b.x - x, b.y - y) < 36) || null;
             dragging = !!selected;
+            if (selected) clickSound();
         }
         function move(x, y) {
             if (dragging && selected) {
@@ -213,24 +257,27 @@
                     blocks = blocks.filter(b => b !== selected && b !== target);
                     energy -= cost; score += 150 + Math.round(energy);
                     energy = Math.min(100, energy + 5);
-                    if (blocks.length === 0) state = "win";
-                } else state = "lose";
+                    connectSound();
+                    if (blocks.length === 0) { state = "win"; winSound() }
+                } else { state = "lose"; loseSound() }
             } else {
                 energy = Math.max(0, energy - 5);
-                if (energy <= 0) state = "lose";
+                tone(180, .12, "triangle", .04);
+                if (energy <= 0) { state = "lose"; loseSound() }
             }
             selected = null;
         }
         function hitBlock(b) {
+            if (!blocks.includes(b)) return;
             b.health -= 18;
             energy = Math.max(0, energy - 3);
             effects.push({ x: b.x, y: b.y, life: 25, color: red });
-            shock = 10;
+            shockSound();
             if (b.health <= 0) {
                 blocks = blocks.filter(p => p !== b);
-                if (blocks.length === 0) state = "win";
+                if (blocks.length === 0) { state = "win"; winSound() }
             }
-            if (energy <= 0) state = "lose";
+            if (energy <= 0) { state = "lose"; loseSound() }
         }
         canvas.addEventListener("mousedown", e => down(e.clientX, e.clientY));
         canvas.addEventListener("mousemove", e => move(e.clientX, e.clientY));
@@ -271,12 +318,13 @@
                     if (p.x > b.x - 25 && p.x < b.x + b.w + 25 && p.y > b.y - 22 && p.y < b.y + b.h + 22) hitBlock(p);
                 });
             });
-            bridges.forEach(b => { if (b.stability <= 0) state = "lose" });
+            bridges.forEach(b => { if (b.stability <= 0 && state === "playing") { state = "lose"; loseSound() } });
             effects.forEach(e => e.life--);
             effects = effects.filter(e => e.life > 0);
             energy = Math.max(0, energy - .015 * level);
             warning = energy < 30 || surges.some(s => blocks.some(b => Math.hypot(s.x - b.x, s.y - b.y) < 75)) ? 1 : 0;
-            if (energy <= 0) state = "lose";
+            if (warning && time - lastAlarm > 45) { warningSound(); lastAlarm = time }
+            if (energy <= 0 && state === "playing") { state = "lose"; loseSound() }
         }, 30);
         draw();
     </script>
