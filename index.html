@@ -37,8 +37,6 @@
 
         .panel {
             width: min(600px, 94vw);
-            max-height: 94vh;
-            overflow: auto;
             padding: 28px;
             border: 1px solid #39cfff66;
             border-radius: 22px;
@@ -83,14 +81,16 @@
             min-width: 180px
         }
 
-        .info {
+        .info,
+        .stats {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 8px;
-            margin: 22px 0
+            margin: 20px 0
         }
 
-        .info div {
+        .info div,
+        .stat {
             background: #071a2c;
             border: 1px solid #244b66;
             border-radius: 12px;
@@ -99,7 +99,8 @@
             color: #9fc7dc
         }
 
-        .info strong {
+        .info strong,
+        .stat strong {
             display: block;
             color: #66e4ff;
             font-size: 19px;
@@ -149,7 +150,8 @@
         #energyBar {
             height: 100%;
             background: linear-gradient(90deg, #19d6ff, #5effa1);
-            width: 100%
+            width: 100%;
+            transition: width .2s
         }
 
         #missionText {
@@ -172,7 +174,8 @@
             width: 0
         }
 
-        #pauseBtn {
+        #pauseBtn,
+        #soundBtn {
             pointer-events: auto
         }
 
@@ -203,25 +206,11 @@
         }
 
         .stats {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 9px;
-            margin: 18px 0
-        }
-
-        .stat {
-            background: #071a2c;
-            border: 1px solid #2d5b75;
-            padding: 14px;
-            border-radius: 12px;
-            color: #9fc7dc;
-            font-size: 12px
+            grid-template-columns: repeat(2, 1fr)
         }
 
         .stat strong {
-            display: block;
             font-size: 23px;
-            color: #65e8ff;
             margin-top: 5px
         }
     </style>
@@ -233,11 +222,11 @@
         <div class="panel">
             <h1>CONDUIT<br>PANTOGRAPH</h1>
             <div class="subtitle">SUBSTATION ENGINEERING DIVISION · G1436</div>
-            <p class="small">Restore the power network across five increasingly challenging substation environments.</p>
+            <p class="small">Restore the power network across five challenging substation environments.</p>
             <div class="info">
                 <div><strong>05</strong>MISSIONS</div>
-                <div><strong>🏆</strong>ACHIEVEMENTS</div>
-                <div><strong>♫</strong>GAME AUDIO</div>
+                <div><strong>⚡</strong>ENERGY SYSTEM</div>
+                <div><strong>✦</strong>VISUAL FX</div>
             </div>
             <div class="stats">
                 <div class="stat">PERSONAL HIGH SCORE<strong id="menuHigh">0</strong></div>
@@ -280,17 +269,16 @@
     <script>
         const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
         const overlay = document.getElementById("overlay"), hud = document.getElementById("gameHUD");
-
-        let audioCtx = null, masterGain = null, sound = true, ambientTimer = null;
+        let audioCtx = null, masterGain = null, sound = true;
         let level = 1, score = 0, energy = 100, combo = 1, connections = 0, cells = 0;
         let running = false, paused = false, gameOver = false;
         let player = { x: 500, y: 520, r: 13, speed: 3.2 };
-        let blocks = [], hazards = [], barriers = [], particles = [], bridges = [], surges = [], lasers = [], stations = [];
+        let blocks = [], hazards = [], barriers = [], particles = [], bridges = [], surges = [], lasers = [], stations = [], ambient = [];
         let scale = 1, keys = {}, difficulty = "normal", hazardSpeed = 1, drainRate = .025, bonus = 1;
-        let lastTime = 0, animationId = null, warningTime = 0, damageFlash = 0, worldTime = 0;
+        let lastTime = 0, animationId = null, warningTime = 0, damageFlash = 0, worldTime = 0, shake = 0;
         let completedLevels = 0, levelStartScore = 0, highScore = Number(localStorage.getItem("pantographHighScore") || 0);
         let unlocked = JSON.parse(localStorage.getItem("pantographAchievements") || "[]");
-
+        let levelCompleting = false;
         const missions = [
             { name: "First Connection", target: 2, cells: 0 },
             { name: "Energy Collector", target: 2, cells: 2 },
@@ -306,63 +294,37 @@
             { name: "MASTER SUBSTATION", top: "#24152f", bottom: "#42204d", accent: "#e49bff" }
         ];
         const achievements = [
-            { id: "first", name: "First Spark" },
-            { id: "collector", name: "Energy Hunter" },
-            { id: "combo", name: "Combo Engineer" },
-            { id: "survivor", name: "Power Survivor" },
+            { id: "first", name: "First Spark" }, { id: "collector", name: "Energy Hunter" },
+            { id: "combo", name: "Combo Engineer" }, { id: "survivor", name: "Power Survivor" },
             { id: "master", name: "Master Engineer" }
         ];
-
         function initAudio() {
             if (!sound) return;
-            if (!audioCtx) {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                masterGain = audioCtx.createGain();
-                masterGain.gain.value = .25;
-                masterGain.connect(audioCtx.destination);
-            }
+            if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); masterGain = audioCtx.createGain(); masterGain.gain.value = .25; masterGain.connect(audioCtx.destination) }
             if (audioCtx.state === "suspended") audioCtx.resume();
         }
-        function tone(frequency, duration, type = "sine", volume = .2, slide = 0) {
-            if (!sound) return;
-            initAudio();
-            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-            osc.type = type;
-            osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
-            if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, frequency + slide), audioCtx.currentTime + duration);
-            gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + duration);
-            osc.connect(gain); gain.connect(masterGain);
-            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        function tone(f, d, type = "sine", v = .2, slide = 0) {
+            if (!sound) return; initAudio();
+            let o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = type; o.frequency.value = f;
+            if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), audioCtx.currentTime + d);
+            g.gain.setValueAtTime(v, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + d);
+            o.connect(g); g.connect(masterGain); o.start(); o.stop(audioCtx.currentTime + d);
         }
-        function playSound(name) {
+        function playSound(n) {
             if (!sound) return;
-            if (name === "connect") {
-                tone(420, .12, "sine", .22, 300);
-                setTimeout(() => tone(850, .18, "triangle", .15, 250), 90);
-            } else if (name === "cell") {
-                tone(700, .12, "sine", .18, 300);
-                setTimeout(() => tone(1100, .2, "sine", .15, 200), 100);
-            } else if (name === "warning") {
-                tone(180, .22, "sawtooth", .12, -60);
-            } else if (name === "complete") {
-                [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .35, "triangle", .2, 80), i * 130));
-            } else if (name === "failure") {
-                tone(300, .5, "sawtooth", .2, -220);
-                setTimeout(() => tone(100, .8, "sawtooth", .18, -50), 350);
-            } else if (name === "pause") {
-                tone(420, .1, "sine", .12, -100);
-            } else if (name === "recharge") {
-                tone(500, .2, "triangle", .16, 500);
-            }
+            if (n === "connect") { tone(420, .12, "sine", .22, 300); setTimeout(() => tone(850, .18, "triangle", .15, 250), 90) }
+            if (n === "cell") { tone(700, .12, "sine", .18, 300); setTimeout(() => tone(1100, .2, "sine", .15, 200), 100) }
+            if (n === "warning") tone(180, .22, "sawtooth", .12, -60);
+            if (n === "complete") [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .35, "triangle", .2, 80), i * 130));
+            if (n === "failure") { tone(300, .5, "sawtooth", .2, -220); setTimeout(() => tone(100, .8, "sawtooth", .18, -50), 350) }
+            if (n === "pause") tone(420, .1, "sine", .12, -100);
+            if (n === "recharge") tone(500, .2, "triangle", .16, 500);
         }
         function toggleSound() {
-            sound = !sound;
-            document.getElementById("soundBtn").textContent = sound ? "♫ SOUND ON" : "♫ SOUND OFF";
-            if (sound) { initAudio(); playSound("connect") }
-            else if (masterGain) masterGain.gain.value = 0;
-            if (sound && masterGain) masterGain.gain.value = .25;
-            toast("SOUND " + (sound ? "ON" : "OFF"));
+            sound = !sound; document.getElementById("soundBtn").textContent = sound ? "♫ SOUND ON" : "♫ SOUND OFF";
+            if (sound) { initAudio(); playSound("connect") } else if (masterGain) masterGain.gain.value = 0;
+            if (sound && masterGain) masterGain.gain.value = .25; toast("SOUND " + (sound ? "ON" : "OFF"));
         }
         function configure() {
             difficulty = document.getElementById("difficulty").value;
@@ -374,10 +336,14 @@
             document.getElementById("menuHigh").textContent = highScore.toLocaleString();
             document.getElementById("menuWins").textContent = completedLevels + " / 5";
         }
+        function createAmbient() {
+            ambient = [];
+            for (let i = 0; i < 90; i++)ambient.push({ x: Math.random() * 1000, y: Math.random() * 650, r: Math.random() * 2 + 0.5, speed: Math.random() * .5 + .15, alpha: Math.random() * .5 + .15, phase: Math.random() * 6 });
+        }
         function createLevel() {
             blocks = []; hazards = []; barriers = []; particles = []; bridges = []; surges = []; lasers = []; stations = [];
-            connections = 0; cells = 0; combo = 1; scale = 1; warningTime = 0;
-            player.x = 500; player.y = 520; levelStartScore = score;
+            connections = 0; cells = 0; combo = 1; scale = 1; warningTime = 0; levelCompleting = false;
+            player.x = 500; player.y = 520;
             for (let i = 0; i < missions[level - 1].target + 2; i++)blocks.push({ x: 130 + (i % 3) * 350 + (Math.random() * 60 - 30), y: 120 + Math.floor(i / 3) * 180, polarity: i % 2 ? -1 : 1, active: true, pulse: Math.random() * 6 });
             for (let i = 0; i < level + 1; i++)hazards.push({ x: 120 + i * 170, y: 300 + Math.random() * 100, dir: Math.random() > .5 ? 1 : -1, phase: Math.random() * 6 });
             for (let i = 0; i < level; i++)barriers.push({ x: 200 + i * 130, y: 400, width: 65, height: 12 });
@@ -387,10 +353,9 @@
             document.getElementById("environmentLabel").textContent = environments[level - 1].name;
         }
         function startGame() {
-            initAudio(); configure(); level = 1; score = 0; completedLevels = 0; gameOver = false; paused = false; worldTime = 0;
-            createLevel(); running = true; overlay.style.display = "none"; hud.style.display = "block";
-            lastTime = performance.now();
-            if (animationId) cancelAnimationFrame(animationId);
+            initAudio(); configure(); level = 1; score = 0; completedLevels = 0; gameOver = false; paused = false; worldTime = 0; shake = 0;
+            createAmbient(); createLevel(); running = true; overlay.style.display = "none"; hud.style.display = "block";
+            lastTime = performance.now(); if (animationId) cancelAnimationFrame(animationId);
             animationId = requestAnimationFrame(loop); updateHUD(); playSound("complete");
         }
         function loop(time) {
@@ -401,92 +366,97 @@
         }
         function update(dt) {
             worldTime += dt;
-            if (keys.ArrowLeft || keys.a) player.x -= player.speed * dt;
-            if (keys.ArrowRight || keys.d) player.x += player.speed * dt;
-            if (keys.ArrowUp || keys.w) player.y -= player.speed * dt;
-            if (keys.ArrowDown || keys.s) player.y += player.speed * dt;
+            if (!levelCompleting) {
+                if (keys.ArrowLeft || keys.a) player.x -= player.speed * dt;
+                if (keys.ArrowRight || keys.d) player.x += player.speed * dt;
+                if (keys.ArrowUp || keys.w) player.y -= player.speed * dt;
+                if (keys.ArrowDown || keys.s) player.y += player.speed * dt;
+            }
             player.x = Math.max(25, Math.min(975, player.x)); player.y = Math.max(75, Math.min(625, player.y));
-            energy -= drainRate * dt;
+            if (!levelCompleting) energy -= drainRate * dt;
             if (energy <= 0) { energy = 0; endGame(false); return }
             hazards.forEach(h => {
                 h.x += h.dir * hazardSpeed * (1 + level * .2) * dt; if (h.x < 50 || h.x > 950) h.dir *= -1;
                 h.phase += .08 * dt; let hy = h.y + Math.sin(h.phase) * 35;
-                if (Math.hypot(player.x - h.x, player.y - hy) < 27) energy -= .25 * dt;
+                if (Math.hypot(player.x - h.x, player.y - hy) < 27) { energy -= .25 * dt; shake = Math.max(shake, 2) }
             });
             surges.forEach(s => {
                 s.x += s.dir * s.speed * dt; if (s.x < 70 || s.x > 930) s.dir *= -1;
                 s.phase += .12 * dt; s.warning = Math.max(0, s.warning - dt);
                 let sy = s.y + Math.sin(s.phase) * 65, d = Math.hypot(player.x - s.x, player.y - sy);
                 if (d < 105) s.warning = 12;
-                if (d < 30) { energy -= .8 * dt; damageFlash = 12 }
+                if (d < 30) { energy -= .8 * dt; damageFlash = 12; shake = Math.max(shake, 7) }
             });
             lasers.forEach(l => {
                 l.angle += l.speed * dt;
                 let x2 = l.x + Math.cos(l.angle) * l.length, y2 = l.y + Math.sin(l.angle) * l.length;
-                if (distanceToSegment(player.x, player.y, l.x, l.y, x2, y2) < 17) { energy -= .65 * dt; damageFlash = 10 }
+                if (distanceToSegment(player.x, player.y, l.x, l.y, x2, y2) < 17) { energy -= .65 * dt; damageFlash = 10; shake = Math.max(shake, 4) }
             });
             warningTime = Math.max(0, warningTime - dt);
             if (surges.some(s => s.warning > 0)) {
-                if (warningTime === 0) playSound("warning");
-                warningTime = 5;
+                if (warningTime === 0) playSound("warning"); warningTime = 5;
             }
             document.getElementById("warning").style.display = warningTime > 0 ? "block" : "none";
-            damageFlash = Math.max(0, damageFlash - dt);
+            damageFlash = Math.max(0, damageFlash - dt); shake = Math.max(0, shake - .25 * dt);
             barriers.forEach(b => {
                 if (player.x > b.x && player.x < b.x + b.width && player.y > b.y - 12 && player.y < b.y + b.height + 12) player.y += player.y < b.y ? -1.5 * dt : 1.5 * dt;
             });
             stations.forEach(s => {
                 s.pulse += .08 * dt;
-                if (s.active && Math.hypot(player.x - s.x, player.y - s.y) < 32) {
-                    energy = Math.min(150, energy + 25); s.active = false; playSound("recharge"); toast("RECHARGE STATION +25");
-                }
+                if (s.active && Math.hypot(player.x - s.x, player.y - s.y) < 32) { energy = Math.min(150, energy + 25); s.active = false; playSound("recharge"); toast("RECHARGE STATION +25"); burst(s.x, s.y, "#53ffad", 22) }
             });
             blocks.forEach(b => {
                 if (!b.active && b.cell && !b.collected && Math.hypot(player.x - b.x, player.y - b.y) < 27) {
-                    b.collected = true; cells++; energy = Math.min(150, energy + 15); score += 100 * bonus;
-                    playSound("cell");
-                    if (cells >= 5) unlock("collector");
-                    toast("ENERGY CELL +15");
+                    b.collected = true; cells++; energy = Math.min(150, energy + 15); score += 100 * bonus; playSound("cell");
+                    if (cells >= 5) unlock("collector"); toast("ENERGY CELL +15"); burst(b.x, b.y, "#4dffbd", 18);
                 }
             });
-            particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt });
-            particles = particles.filter(p => p.life > 0); updateHUD();
+            particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; p.vx *= .99; p.vy *= .99 });
+            particles = particles.filter(p => p.life > 0);
+            ambient.forEach(p => { p.y -= p.speed * dt; p.x += Math.sin(worldTime * .02 + p.phase) * .25 * dt; if (p.y < 0) { p.y = 650; p.x = Math.random() * 1000 } });
+            updateHUD();
         }
         function distanceToSegment(px, py, x1, y1, x2, y2) {
             let dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
             return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
         }
+        function burst(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                let a = Math.random() * Math.PI * 2, s = Math.random() * 4 + 1;
+                particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 20 + Math.random() * 25, color, size: Math.random() * 4 + 1 });
+            }
+        }
         function connect() {
-            if (!running || paused || gameOver) return;
+            if (!running || paused || gameOver || levelCompleting) return;
             let nearby = blocks.filter(b => b.active && Math.hypot(player.x - b.x, player.y - b.y) < 120 / scale);
             if (nearby.length < 2) { toast("Move closer to conduit blocks"); return }
             let a = nearby[0], b = nearby.find(x => x !== a && x.polarity !== a.polarity);
             if (!b) { toast("Opposite polarities required"); return }
             a.active = false; b.active = false; a.cell = true; b.cell = true;
-            bridges.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+            bridges.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, phase: 0 });
             connections++; combo = Math.min(combo + 1, 5); score += Math.round(150 * combo * bonus); energy = Math.min(150, energy + 8);
             playSound("connect"); unlock("first"); if (combo >= 5) unlock("combo");
-            for (let i = 0; i < 24; i++)particles.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (Math.random() - .5) * 5, vy: (Math.random() - .5) * 5, life: 30 });
+            burst((a.x + b.x) / 2, (a.y + b.y) / 2, "#56f7ff", 45);
             toast("CONDUIT CONNECTED!");
-            if (connections >= missions[level - 1].target && cells >= missions[level - 1].cells) setTimeout(completeLevel, 700);
+            if (connections >= missions[level - 1].target && cells >= missions[level - 1].cells && !levelCompleting) {
+                levelCompleting = true; setTimeout(completeLevel, 700);
+            }
             updateHUD();
         }
         function completeLevel() {
-            if (!running || gameOver) return;
-            if (level > completedLevels) return;
+            if (!running || gameOver || !levelCompleting) return;
             completedLevels = level; score += 500 * bonus; playSound("complete");
-            toast("MISSION " + level + " COMPLETED! +BONUS");
+            burst(500, 300, "#65ffdc", 100); toast("MISSION " + level + " COMPLETED! +BONUS");
             if (difficulty === "hard") unlock("survivor");
             if (level >= 5) { unlock("master"); endGame(true); return }
             setTimeout(() => {
-                if (gameOver) return;
-                level++; createLevel(); updateHUD();
+                if (gameOver) return; level++; createLevel(); updateHUD();
                 toast("LEVEL " + level + " — " + missions[level - 1].name.toUpperCase());
             }, 1000);
         }
         function unlock(id) {
-            if (unlocked.includes(id)) return;
-            unlocked.push(id); localStorage.setItem("pantographAchievements", JSON.stringify(unlocked));
+            if (unlocked.includes(id)) return; unlocked.push(id);
+            localStorage.setItem("pantographAchievements", JSON.stringify(unlocked));
             let a = achievements.find(x => x.id === id); if (a) toast("🏆 ACHIEVEMENT: " + a.name);
         }
         function updateHUD() {
@@ -502,14 +472,25 @@
         }
         function draw() {
             ctx.clearRect(0, 0, 1000, 650);
+            ctx.save();
+            if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
             let env = environments[level - 1], bg = ctx.createLinearGradient(0, 0, 1000, 650);
             bg.addColorStop(0, env.top); bg.addColorStop(1, env.bottom); ctx.fillStyle = bg; ctx.fillRect(0, 0, 1000, 650);
-            drawGrid(env);
+            drawAmbient(env); drawGrid(env);
             ctx.save(); ctx.translate(player.x, player.y); ctx.scale(scale, scale); ctx.translate(-player.x, -player.y);
             drawBlueprint(env); drawBarriers(); drawBlocks(); drawHazards(); drawBridges(); drawSurges(); drawLasers(); drawStations();
             ctx.restore(); drawParticles(); drawPlayer();
             if (damageFlash > 0) { ctx.fillStyle = "rgba(255,30,50," + (damageFlash / 50) + ")"; ctx.fillRect(0, 0, 1000, 650) }
             if (paused) drawPause(); if (gameOver) drawEnd();
+            if (levelCompleting && !gameOver) drawLevelComplete();
+            ctx.restore();
+        }
+        function drawAmbient(env) {
+            ambient.forEach(p => {
+                ctx.globalAlpha = p.alpha * (.7 + .3 * Math.sin(worldTime * .04 + p.phase));
+                ctx.fillStyle = env.accent; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.globalAlpha = 1;
         }
         function drawGrid(env) {
             ctx.strokeStyle = env.accent + "33"; ctx.lineWidth = 1;
@@ -528,9 +509,9 @@
         function drawBlocks() {
             blocks.forEach(b => {
                 if (!b.active && b.collected) return;
-                if (!b.active) { ctx.fillStyle = "#48ffbd"; ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI * 2); ctx.fill(); return }
+                if (!b.active) { ctx.fillStyle = "#48ffbd"; ctx.shadowBlur = 18; ctx.shadowColor = "#48ffbd"; ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; return }
                 b.pulse += .04; let color = b.polarity === 1 ? "#25cfff" : "#ff5b9b";
-                ctx.shadowBlur = 14; ctx.shadowColor = color; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(b.x, b.y, 15 + Math.sin(b.pulse) * 2, 0, Math.PI * 2); ctx.fill();
+                ctx.shadowBlur = 18; ctx.shadowColor = color; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(b.x, b.y, 15 + Math.sin(b.pulse) * 2, 0, Math.PI * 2); ctx.fill();
                 ctx.shadowBlur = 0; ctx.fillStyle = "#071629"; ctx.font = "bold 18px Arial"; ctx.textAlign = "center"; ctx.fillText(b.polarity === 1 ? "+" : "−", b.x, b.y + 6); ctx.textAlign = "left";
             });
         }
@@ -566,25 +547,39 @@
         }
         function drawBridges() {
             bridges.forEach(b => {
-                ctx.strokeStyle = "#51ffd0"; ctx.lineWidth = 5; ctx.shadowBlur = 18; ctx.shadowColor = "#51ffd0";
-                ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.shadowBlur = 0;
+                b.phase += .04;
+                ctx.save(); ctx.shadowBlur = 20; ctx.shadowColor = "#51ffd0"; ctx.strokeStyle = "#51ffd0"; ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+                let t = (Math.sin(b.phase) + 1) / 2, x = b.x1 + (b.x2 - b.x1) * t, y = b.y1 + (b.y2 - b.y1) * t;
+                ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
             });
         }
         function drawParticles() {
-            particles.forEach(p => { ctx.fillStyle = "#65efff"; ctx.globalAlpha = Math.max(0, p.life / 30); ctx.fillRect(p.x, p.y, 4, 4); ctx.globalAlpha = 1 });
+            particles.forEach(p => {
+                ctx.save(); ctx.globalAlpha = Math.max(0, p.life / 40); ctx.fillStyle = p.color || "#65efff";
+                ctx.shadowBlur = 12; ctx.shadowColor = p.color || "#65efff";
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.size || 3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+            });
         }
         function drawPlayer() {
-            ctx.shadowBlur = 20; ctx.shadowColor = "#fff"; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
-            ctx.strokeStyle = "#54eaff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 5, 0, Math.PI * 2); ctx.stroke();
-            ctx.fillStyle = "#8cefff"; ctx.font = "11px Arial"; ctx.textAlign = "center"; ctx.fillText("ENGINEER", player.x, player.y - 23); ctx.textAlign = "left";
+            ctx.save(); ctx.shadowBlur = 25; ctx.shadowColor = "#fff"; ctx.fillStyle = "#fff";
+            ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowBlur = 0; ctx.strokeStyle = "#54eaff"; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(player.x, player.y, player.r + 5, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = "#8cefff"; ctx.font = "11px Arial"; ctx.textAlign = "center"; ctx.fillText("ENGINEER", player.x, player.y - 23); ctx.textAlign = "left"; ctx.restore();
         }
         function drawPause() {
             ctx.fillStyle = "#020817c9"; ctx.fillRect(0, 0, 1000, 650); ctx.fillStyle = "#70eaff"; ctx.textAlign = "center"; ctx.font = "bold 48px Arial"; ctx.fillText("MISSION PAUSED", 500, 280);
             ctx.font = "18px Arial"; ctx.fillStyle = "#d3e9f5"; ctx.fillText("Press ESC or click RESUME to continue", 500, 325); ctx.textAlign = "left";
         }
+        function drawLevelComplete() {
+            ctx.fillStyle = "#061a28bb"; ctx.fillRect(0, 0, 1000, 650); ctx.textAlign = "center";
+            ctx.shadowBlur = 25; ctx.shadowColor = "#48ffd0"; ctx.fillStyle = "#74ffdb"; ctx.font = "bold 43px Arial"; ctx.fillText("CONDUIT RESTORED!", 500, 290);
+            ctx.shadowBlur = 0; ctx.fillStyle = "#d6f9ff"; ctx.font = "20px Arial"; ctx.fillText("ENERGY NETWORK STABILIZED", 500, 330); ctx.textAlign = "left";
+        }
         function drawEnd() {
             ctx.fillStyle = "#020817e8"; ctx.fillRect(0, 0, 1000, 650); ctx.textAlign = "center";
-            ctx.fillStyle = gameOver && energy <= 0 ? "#ff718e" : "#6effd0"; ctx.font = "bold 46px Arial";
+            ctx.fillStyle = energy <= 0 ? "#ff718e" : "#6effd0"; ctx.font = "bold 46px Arial";
             ctx.fillText(energy <= 0 ? "POWER FAILURE" : "NETWORK RESTORED", 500, 190);
             ctx.fillStyle = "#e4f6ff"; ctx.font = "23px Arial"; ctx.fillText("FINAL SCORE: " + Math.floor(score), 500, 240);
             let rating = score > 8000 ? "S" : score > 5000 ? "A" : score > 2500 ? "B" : "C";
@@ -595,8 +590,7 @@
         }
         function togglePause() {
             if (!running || gameOver) return; paused = !paused;
-            document.getElementById("pauseBtn").textContent = paused ? "▶ RESUME" : "Ⅱ PAUSE";
-            playSound("pause");
+            document.getElementById("pauseBtn").textContent = paused ? "▶ RESUME" : "Ⅱ PAUSE"; playSound("pause");
         }
         function endGame(won) {
             gameOver = true;
@@ -604,19 +598,16 @@
             refreshMenu(); playSound(won ? "complete" : "failure");
         }
         function toast(message) {
-            let t = document.getElementById("toast"); t.textContent = message; t.style.display = "block"; clearTimeout(window.toastTimer);
-            window.toastTimer = setTimeout(() => t.style.display = "none", 1800);
+            let t = document.getElementById("toast"); t.textContent = message; t.style.display = "block";
+            clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => t.style.display = "none", 1800);
         }
         function restart() { if (!running) return; document.getElementById("difficulty").value = difficulty; startGame() }
         function changeScale(amount) { scale = Math.max(.65, Math.min(1.8, scale + amount)); updateHUD() }
         window.addEventListener("keydown", e => {
             let k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = true;
             if (k === " ") { e.preventDefault(); connect() }
-            if (k === "Escape") togglePause();
-            if (k === "m") toggleSound();
-            if (k === "r") restart();
-            if (k === "+" || k === "=") changeScale(.1);
-            if (k === "-") changeScale(-.1);
+            if (k === "Escape") togglePause(); if (k === "m") toggleSound(); if (k === "r") restart();
+            if (k === "+" || k === "=") changeScale(.1); if (k === "-") changeScale(-.1);
         });
         window.addEventListener("keyup", e => { let k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = false });
         canvas.addEventListener("wheel", e => { e.preventDefault(); changeScale(e.deltaY < 0 ? .08 : -.08) }, { passive: false });
