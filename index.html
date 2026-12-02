@@ -21,7 +21,8 @@
         canvas {
             display: block;
             width: 100vw;
-            height: 100vh
+            height: 100vh;
+            touch-action: none
         }
     </style>
 </head>
@@ -31,15 +32,14 @@
     <script>
         const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
         let W, H, level = 1, state = "menu", blocks = [], bridges = [], surges = [];
-        let selected = null, dragging = false, energy = 100, moves = 0, score = 0;
+        let selected = null, dragging = false, energy = 100, score = 0;
         let scale = 1, targetScale = 1, time = 0, warning = 0;
-        let snapGuide = false;
-        const C = { blue: "#36baff", red: "#ff5275", green: "#35ffc0", gold: "#ffc45a" };
-        const levelGoals = [2, 3, 4, 4, 5];
-        const levelNames = ["Training Relay", "Surge Corridor", "Dual Conduit", "Voltage Maze", "Master Substation"];
+        const goals = [2, 3, 4, 4, 5];
+        const names = ["Training Relay", "Surge Corridor", "Dual Conduit", "Voltage Maze", "Master Substation"];
+        const blue = "#36baff", red = "#ff5275", green = "#35ffc0", gold = "#ffc45a";
         function resize() { canvas.width = W = innerWidth; canvas.height = H = innerHeight }
         addEventListener("resize", resize); resize();
-        function text(t, x, y, s = 17, c = "#eaf8ff", a = "left") {
+        function text(t, x, y, s = 16, c = "#eaf8ff", a = "left") {
             ctx.fillStyle = c; ctx.font = "bold " + s + "px Arial"; ctx.textAlign = a; ctx.fillText(t, x, y);
         }
         function panel(x, y, w, h) {
@@ -49,119 +49,110 @@
         function button(t, x, y, w, h) {
             panel(x, y, w, h); text(t, x + w / 2, y + h / 2 + 6, 17, "#fff", "center");
         }
-        function createLevel() {
-            blocks = []; bridges = []; surges = [];
-            let count = levelGoals[level - 1];
+        function start() {
+            state = "playing"; blocks = []; bridges = []; surges = [];
+            energy = 100; score = 0; time = 0; scale = 1; targetScale = 1;
+            let count = goals[level - 1];
             for (let i = 0; i < count; i++) {
-                let y = H * (.34 + i * .30 / count);
-                blocks.push({ x: W * .16, y, p: "blue", id: i });
-                blocks.push({ x: W * .39, y, p: "red", id: i + count });
+                let y = H * (.36 + i * .28 / count);
+                blocks.push({ x: W * .15, y, p: "blue", id: i });
+                blocks.push({ x: W * .40, y, p: "red", id: i + count });
             }
-            if (level >= 2) for (let i = 0; i < level; i++) {
-                surges.push({ x: W * .48 + i * W * .07, y: H * (.45 + i % 2 * .15), r: 15 + level * 2, v: 2 + level * .5 });
-            }
-            energy = 100; moves = 0; score = 0; scale = 1; targetScale = 1; time = 0; warning = 0;
-            selected = null; dragging = false; snapGuide = false;
+            if (level >= 2) for (let i = 0; i < level; i++)
+                surges.push({ x: W * (.48 + i * .06), y: H * (.42 + (i % 2) * .22), r: 17, v: 1.5 + level * .5 });
         }
-        function start() { state = "playing"; createLevel() }
         function grid() {
             ctx.strokeStyle = "#10283d";
             for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke() }
             for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke() }
         }
-        function blueprint() {
-            panel(25, H * .25, W * .23, H * .52);
-            text("MINI BLUEPRINT", 45, H * .25 + 30, 16, C.blue);
-            for (let i = 0; i < levelGoals[level - 1]; i++) {
-                let y = H * (.34 + i * .30 / levelGoals[level - 1]);
-                ctx.strokeStyle = i % 2 ? C.red : C.blue;
-                ctx.setLineDash([5, 4]); ctx.strokeRect(W * .07, y - 15, W * .13, 30); ctx.setLineDash([]);
-                text(i % 2 ? "+" : "−", W * .135, y + 7, 22, i % 2 ? C.red : C.blue, "center");
+        function drawHUD() {
+            panel(20, 15, W - 40, 88);
+            text("G1436 / CONDUIT PANTOGRAPH", 40, 48, 20, blue);
+            text("LEVEL " + level + " / 5  •  " + names[level - 1], 40, 78, 14);
+            text("ENERGY " + Math.round(energy) + "%", W * .67, 48, 15, gold);
+            text("SCORE " + score, W * .67, 78, 14, green);
+            ctx.fillStyle = "#23425c"; ctx.fillRect(W * .84, 38, W * .12, 13);
+            ctx.fillStyle = energy > 30 ? green : red;
+            ctx.fillRect(W * .84, 38, W * .12 * energy / 100, 13);
+        }
+        function drawBlueprint() {
+            panel(25, H * .25, W * .23, H * .53);
+            text("BLUEPRINT", 45, H * .25 + 30, 16, blue);
+            for (let i = 0; i < goals[level - 1]; i++) {
+                let y = H * (.36 + i * .28 / goals[level - 1]);
+                ctx.strokeStyle = i % 2 ? red : blue; ctx.setLineDash([5, 4]);
+                ctx.strokeRect(W * .07, y - 15, W * .13, 30); ctx.setLineDash([]);
+                text(i % 2 ? "+" : "−", W * .135, y + 7, 22, i % 2 ? red : blue, "center");
             }
         }
-        function wall() {
-            panel(W * .35, H * .25, W * .62, H * .52);
-            text("GIANT CONDUIT WALL", W * .38, H * .25 + 30, 16, C.green);
+        function drawWall() {
+            panel(W * .35, H * .25, W * .62, H * .53);
+            text("CONDUIT WALL", W * .38, H * .25 + 30, 16, green);
             for (let i = 0; i < 5; i++) {
-                ctx.strokeStyle = "#24506c"; ctx.strokeRect(W * .39 + i * .115, H * .37, W * .09, H * .28);
+                ctx.strokeStyle = "#24506c";
+                ctx.strokeRect(W * .39 + i * .115, H * .37, W * .09, H * .28);
             }
             bridges.forEach(b => {
-                ctx.strokeStyle = C.green; ctx.lineWidth = 9;
-                ctx.shadowBlur = 20; ctx.shadowColor = C.green;
+                ctx.strokeStyle = b.stability > 45 ? green : gold;
+                ctx.lineWidth = 8; ctx.shadowBlur = 16; ctx.shadowColor = ctx.strokeStyle;
                 ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
                 ctx.shadowBlur = 0;
+                ctx.fillStyle = "#10283d"; ctx.fillRect((b.x1 + b.x2) / 2 - 22, (b.y1 + b.y2) / 2 - 25, 44, 5);
+                ctx.fillStyle = b.stability > 45 ? green : gold;
+                ctx.fillRect((b.x1 + b.x2) / 2 - 22, (b.y1 + b.y2) / 2 - 25, 44 * b.stability / 100, 5);
             });
         }
         function drawBlocks() {
             blocks.forEach(b => {
                 ctx.save(); ctx.translate(b.x, b.y);
-                ctx.shadowBlur = 24; ctx.shadowColor = C[b.p];
-                ctx.fillStyle = C[b.p]; ctx.fillRect(-22, -22, 44, 44);
+                ctx.shadowBlur = 20; ctx.shadowColor = b.p === "blue" ? blue : red;
+                ctx.fillStyle = b.p === "blue" ? blue : red; ctx.fillRect(-22, -22, 44, 44);
                 ctx.shadowBlur = 0; text(b.p === "blue" ? "−" : "+", 0, 8, 25, "#06101a", "center");
-                ctx.strokeStyle = selected === b ? "#fff" : "#b7e9ff";
+                ctx.strokeStyle = selected === b ? "white" : "#b7e9ff";
                 ctx.lineWidth = selected === b ? 4 : 1; ctx.strokeRect(-22, -22, 44, 44);
                 ctx.restore();
             });
         }
         function drawSurges() {
             surges.forEach(s => {
-                ctx.fillStyle = C.gold; ctx.shadowBlur = 26; ctx.shadowColor = "#ff572f";
+                ctx.fillStyle = gold; ctx.shadowBlur = 24; ctx.shadowColor = red;
                 ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
-                ctx.shadowBlur = 0; text("⚡", s.x, s.y + 7, 20, "#fff", "center");
+                ctx.shadowBlur = 0; text("⚡", s.x, s.y + 7, 19, "white", "center");
             });
-        }
-        function hud() {
-            panel(20, 15, W - 40, 85);
-            text("G1436 / CONDUIT PANTOGRAPH", 40, 48, 20, C.blue);
-            text("LEVEL " + level + " / 5 • " + levelNames[level - 1], 40, 78, 14);
-            text("ENERGY " + Math.round(energy) + "%", W * .70, 48, 15, C.gold);
-            text("SCORE " + score, W * .70, 78, 14, C.green);
-            ctx.fillStyle = "#23425c"; ctx.fillRect(W * .84, 38, W * .12, 12);
-            ctx.fillStyle = energy > 35 ? C.green : C.red;
-            ctx.fillRect(W * .84, 38, W * .12 * energy / 100, 12);
-        }
-        function drawScale() {
-            panel(W * .35, H * .82, W * .62, 48);
-            text("PANTOGRAPH SCALE", W * .38, H * .82 + 29, 14, C.blue);
-            text(scale.toFixed(2) + "x", W * .93, H * .82 + 29, 16, C.green, "right");
-            ctx.fillStyle = "#24445f"; ctx.fillRect(W * .58, H * .82 + 18, W * .25, 8);
-            ctx.fillStyle = C.blue; ctx.fillRect(W * .58, H * .82 + 18, W * .25 * (scale - .5) / 1.5, 8);
         }
         function draw() {
             ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#030914"; ctx.fillRect(0, 0, W, H); grid();
             if (state === "menu") {
-                text("CONDUIT PANTOGRAPH", W / 2, H * .27, 38, C.blue, "center");
-                text("PRECISION LINKAGE CONTROL", W / 2, H * .27 + 35, 16, "#9db9cc", "center");
-                text("Use smooth scaling to align plasma polarity blocks.", W / 2, H * .43, 17, "#eaf8ff", "center");
-                button("START MISSION", W / 2 - 100, H * .55, 200, 50);
-                text("FIVE LEVELS • ADVANCED CONTROL", W / 2, H * .75, 15, C.green, "center");
+                text("CONDUIT PANTOGRAPH", W / 2, H * .30, 38, blue, "center");
+                text("BRIDGE STABILITY & RESOURCE MANAGEMENT", W / 2, H * .38, 16, "#9db9cc", "center");
+                text("Connect opposite polarity blocks and protect your energy.", W / 2, H * .46, 16, "white", "center");
+                button("START MISSION", W / 2 - 100, H * .56, 200, 50);
             }
             if (state === "playing") {
                 scale += (targetScale - scale) * .12;
-                hud(); blueprint(); wall(); drawBlocks(); drawSurges(); drawScale();
-                text("ARROWS: MOVE SELECTED BLOCK  |  +/-: SCALE", W / 2, H * .95, 13, "#b7d8eb", "center");
-                if (snapGuide && selected) {
-                    ctx.strokeStyle = C.green; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
-                    ctx.beginPath(); ctx.arc(selected.x, selected.y, 55, 0, Math.PI * 2); ctx.stroke();
-                    ctx.setLineDash([]);
-                }
-                if (warning > 0) text("⚠ VOLTAGE WARNING", W / 2, H * .15, 20, C.red, "center");
+                drawHUD(); drawBlueprint(); drawWall(); drawBlocks(); drawSurges();
+                panel(W * .35, H * .82, W * .62, 48);
+                text("SCALE " + scale.toFixed(2) + "x", W * .38, H * .82 + 29, 14, blue);
+                text("BRIDGES " + bridges.length, W * .65, H * .82 + 29, 14, green);
+                text("WHEEL / +/- TO ZOOM", W * .93, H * .82 + 29, 12, "white", "right");
+                if (warning > 0) text("LOW ENERGY - PROTECT THE SYSTEM", W / 2, H * .16, 18, red, "center");
+                text("DRAG OPPOSITE POLARITY BLOCKS TO CONNECT", W / 2, H * .95, 13, "#b7d8eb", "center");
             }
             if (state === "win" || state === "lose") {
-                text(state === "win" ? "LEVEL " + level + " COMPLETED!" : "MISSION FAILED", W / 2, H * .34, 36, state === "win" ? C.green : C.red, "center");
-                text(state === "win" ? "Pantograph connections stabilized." : "The relay system lost power.", W / 2, H * .44, 17);
-                text("SCORE: " + score, W / 2, H * .50, 18, C.gold, "center");
-                if (state === "win" && level === 5) button("FINISH GAME", W / 2 - 100, H * .62, 200, 50);
+                text(state === "win" ? "LEVEL " + level + " COMPLETED!" : "POWER SYSTEM FAILED", W / 2, H * .35, 34, state === "win" ? green : red, "center");
+                text("FINAL SCORE: " + score, W / 2, H * .46, 20, gold, "center");
+                if (state === "win" && level === 5) button("FINISH GAME", W / 2 - 100, H * .63, 200, 50);
                 else {
                     button("RESTART", W / 2 - 90, H * .56, 180, 45);
                     if (state === "win") button("NEXT LEVEL", W / 2 - 90, H * .66, 180, 45);
                 }
             }
             if (state === "complete") {
-                text("SUBSTATION MASTER!", W / 2, H * .34, 38, C.green, "center");
-                text("ALL FIVE LEVELS COMPLETED", W / 2, H * .44, 19);
-                text("FINAL SCORE: " + score, W / 2, H * .52, 19, C.gold, "center");
-                button("PLAY AGAIN", W / 2 - 100, H * .64, 200, 50);
+                text("SUBSTATION MASTER!", W / 2, H * .35, 38, green, "center");
+                text("ALL FIVE LEVELS COMPLETED", W / 2, H * .45, 19);
+                text("FINAL SCORE: " + score, W / 2, H * .53, 20, gold, "center");
+                button("PLAY AGAIN", W / 2 - 100, H * .65, 200, 50);
             }
             requestAnimationFrame(draw);
         }
@@ -169,35 +160,39 @@
             if (state === "menu") { start(); return }
             if (state === "complete") { level = 1; start(); return }
             if (state === "win") {
-                if (level === 5 && y > H * .59 && y < H * .74) { state = "complete"; return }
-                if (level < 5 && y > H * .64 && y < H * .75) { level++; start(); return }
-                if (y > H * .54 && y < H * .63) start(); return;
+                if (level === 5 && y > H * .60) { state = "complete"; return }
+                if (level < 5 && y > H * .64) { level++; start(); return }
+                if (y > H * .54) start(); return;
             }
             if (state === "lose") { start(); return }
             if (state !== "playing") return;
-            let b = blocks.find(b => Math.hypot(b.x - x, b.y - y) < 35);
-            if (b) { selected = b; dragging = true; snapGuide = true }
+            selected = blocks.find(b => Math.hypot(b.x - x, b.y - y) < 36) || null;
+            dragging = !!selected;
         }
         function move(x, y) {
             if (dragging && selected) {
                 selected.x = Math.max(45, Math.min(W - 45, x));
-                selected.y = Math.max(H * .29, Math.min(H * .77, y));
-                let near = blocks.find(b => b !== selected && b.p !== selected.p && Math.hypot(b.x - selected.x, b.y - selected.y) < 65);
-                if (near) {
-                    selected.x = near.x; selected.y = near.y;
-                }
+                selected.y = Math.max(H * .29, Math.min(H * .78, y));
             }
         }
         function up() {
             if (!dragging || !selected) return;
-            dragging = false; snapGuide = false;
-            let target = blocks.find(b => b !== selected && b.p !== selected.p && Math.hypot(b.x - selected.x, b.y - selected.y) < 90);
+            dragging = false;
+            let target = blocks.find(b => b !== selected && b.p !== selected.p &&
+                Math.hypot(b.x - selected.x, b.y - selected.y) < 85 * scale);
             if (target) {
-                bridges.push({ x1: selected.x, y1: selected.y, x2: target.x, y2: target.y });
-                blocks = blocks.filter(b => b !== selected && b !== target);
-                moves++; score += 100 + Math.round(energy); energy = Math.min(100, energy + 8);
-                if (blocks.length === 0) state = "win";
-            } else { moves++; energy -= 5; if (energy <= 0) state = "lose" }
+                let cost = 12 + level * 2;
+                if (energy >= cost) {
+                    bridges.push({ x1: selected.x, y1: selected.y, x2: target.x, y2: target.y, stability: 100 });
+                    blocks = blocks.filter(b => b !== selected && b !== target);
+                    energy -= cost; score += 150 + Math.round(energy);
+                    energy = Math.min(100, energy + 5);
+                    if (blocks.length === 0) state = "win";
+                } else state = "lose";
+            } else {
+                energy = Math.max(0, energy - 5);
+                if (energy <= 0) state = "lose";
+            }
             selected = null;
         }
         canvas.addEventListener("mousedown", e => down(e.clientX, e.clientY));
@@ -206,7 +201,9 @@
         canvas.addEventListener("touchstart", e => { e.preventDefault(); let t = e.touches[0]; down(t.clientX, t.clientY) }, { passive: false });
         canvas.addEventListener("touchmove", e => { e.preventDefault(); let t = e.touches[0]; move(t.clientX, t.clientY) }, { passive: false });
         canvas.addEventListener("touchend", up);
-        canvas.addEventListener("wheel", e => { if (state === "playing") targetScale = Math.max(.5, Math.min(2, targetScale + (e.deltaY < 0 ? .1 : -.1))) });
+        canvas.addEventListener("wheel", e => {
+            if (state === "playing") targetScale = Math.max(.5, Math.min(2, targetScale + (e.deltaY < 0 ? .1 : -.1)));
+        });
         addEventListener("keydown", e => {
             if (e.key === "+" || e.key === "=") targetScale = Math.min(2, targetScale + .1);
             if (e.key === "-") targetScale = Math.max(.5, targetScale - .1);
@@ -217,7 +214,6 @@
                 if (e.key === "ArrowDown") selected.y += 8;
             }
             if (e.key.toLowerCase() === "r") start();
-            if (e.key === "Escape") { state = "menu"; level = 1 }
         });
         setInterval(() => {
             if (state !== "playing") return;
@@ -225,11 +221,20 @@
             if (level >= 2) {
                 surges.forEach(s => {
                     s.x += s.v;
-                    if (s.x > W * .94 || s.x < W * .37) s.v *= -1;
-                    blocks.forEach(b => { if (Math.hypot(s.x - b.x, s.y - b.y) < s.r + 18) state = "lose" });
+                    if (s.x > W * .94 || s.x < W * .38) s.v *= -1;
+                    bridges.forEach(b => {
+                        if (Math.hypot(s.x - (b.x1 + b.x2) / 2, s.y - (b.y1 + b.y2) / 2) < s.r + 35)
+                            b.stability = Math.max(0, b.stability - 1.5);
+                    });
+                    blocks.forEach(b => {
+                        if (Math.hypot(s.x - b.x, s.y - b.y) < s.r + 20) energy -= .3;
+                    });
                 });
-                warning = time % 100 < 20 ? 20 : Math.max(0, warning - 1);
-                energy = Math.max(0, energy - .02 * level);
+                bridges.forEach(b => {
+                    if (b.stability <= 0) state = "lose";
+                });
+                energy = Math.max(0, energy - .015 * level);
+                warning = energy < 30 ? 1 : 0;
                 if (energy <= 0) state = "lose";
             }
         }, 30);
