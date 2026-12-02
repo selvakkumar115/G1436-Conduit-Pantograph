@@ -208,11 +208,12 @@
         <div class="panel">
             <h1>CONDUIT<br>PANTOGRAPH</h1>
             <div class="subtitle">SUBSTATION ENGINEERING DIVISION · G1436</div>
-            <p class="small">Restore the conduit network while avoiding unstable voltage surges.</p>
+            <p class="small">Navigate five unique substation environments. Avoid interactive obstacles and restore the
+                power network.</p>
             <div class="info">
-                <div><strong>05</strong>MISSIONS</div>
-                <div><strong>⚡</strong>VOLTAGE SURGES</div>
-                <div><strong>⌕</strong>PANTOGRAPH ZOOM</div>
+                <div><strong>05</strong>ENVIRONMENTS</div>
+                <div><strong>⚡</strong>ENERGY STATIONS</div>
+                <div><strong>✦</strong>LASER OBSTACLES</div>
             </div>
             <label>DIFFICULTY </label>
             <select id="difficulty">
@@ -228,6 +229,7 @@
     <div id="gameHUD">
         <div class="hudrow">
             <div class="hudbox" id="levelLabel">LEVEL 1</div>
+            <div class="hudbox" id="environmentLabel">ENVIRONMENT</div>
             <div class="hudbox" id="scoreLabel">SCORE: 0</div>
             <div class="hudbox" id="comboLabel">COMBO: x1</div>
             <div class="hudbox" id="scaleLabel">SCALE: 100%</div>
@@ -252,15 +254,23 @@
         let level = 1, score = 0, energy = 100, combo = 1, connections = 0, cells = 0;
         let running = false, paused = false, gameOver = false, sound = true;
         let player = { x: 500, y: 520, r: 13, speed: 3.2 };
-        let blocks = [], hazards = [], barriers = [], particles = [], bridges = [], surges = [];
+        let blocks = [], hazards = [], barriers = [], particles = [], bridges = [], surges = [], lasers = [], stations = [];
         let scale = 1, keys = {}, difficulty = "normal", hazardSpeed = 1, drainRate = .025, bonus = 1;
         let lastTime = 0, animationId = null, warningTime = 0, damageFlash = 0;
+        let worldTime = 0;
         const missions = [
             { name: "First Connection", target: 2, cells: 0 },
             { name: "Energy Collector", target: 2, cells: 2 },
             { name: "Dual Network", target: 4, cells: 1 },
             { name: "Power Reserve", target: 3, cells: 3 },
             { name: "Master Restoration", target: 5, cells: 2 }
+        ];
+        const environments = [
+            { name: "BLUE RELAY CHAMBER", top: "#071629", bottom: "#102e43", accent: "#25cfff" },
+            { name: "CRIMSON POWER VAULT", top: "#270d20", bottom: "#401a31", accent: "#ff648d" },
+            { name: "EMERALD CONDUIT LAB", top: "#06251f", bottom: "#104238", accent: "#4dffb1" },
+            { name: "ARCTIC VOLTAGE MAZE", top: "#0b2035", bottom: "#234c67", accent: "#9ceaff" },
+            { name: "MASTER SUBSTATION", top: "#24152f", bottom: "#42204d", accent: "#e49bff" }
         ];
         function configure() {
             difficulty = document.getElementById("difficulty").value;
@@ -269,7 +279,7 @@
             else { energy = 100; hazardSpeed = 1; drainRate = .025; bonus = 1.5 }
         }
         function createLevel() {
-            blocks = []; hazards = []; barriers = []; particles = []; bridges = []; surges = [];
+            blocks = []; hazards = []; barriers = []; particles = []; bridges = []; surges = []; lasers = []; stations = [];
             connections = 0; cells = 0; combo = 1; scale = 1; warningTime = 0;
             player.x = 500; player.y = 520;
             for (let i = 0; i < missions[level - 1].target + 2; i++) {
@@ -277,12 +287,13 @@
             }
             for (let i = 0; i < level + 1; i++)hazards.push({ x: 120 + i * 170, y: 300 + Math.random() * 100, dir: Math.random() > .5 ? 1 : -1, phase: Math.random() * 6 });
             for (let i = 0; i < level; i++)barriers.push({ x: 200 + i * 130, y: 400, width: 65, height: 12 });
-            for (let i = 0; i < Math.min(1 + level, 5); i++) {
-                surges.push({ x: 150 + i * 170, y: 200 + i % 2 * 180, dir: Math.random() > .5 ? 1 : -1, speed: (1 + level * .25) * hazardSpeed, phase: Math.random() * 6, warning: 0 });
-            }
+            for (let i = 0; i < Math.min(1 + level, 5); i++)surges.push({ x: 150 + i * 170, y: 200 + i % 2 * 180, dir: Math.random() > .5 ? 1 : -1, speed: (1 + level * .25) * hazardSpeed, phase: Math.random() * 6, warning: 0 });
+            for (let i = 0; i < level; i++)lasers.push({ x: 180 + i * 180, y: 250 + (i % 2) * 180, length: 100 + level * 12, angle: Math.random() * 6, speed: (.012 + i * .003) * hazardSpeed });
+            for (let i = 0; i < 2; i++)stations.push({ x: 100 + i * 800, y: 570, active: true, pulse: 0 });
+            document.getElementById("environmentLabel").textContent = environments[level - 1].name;
         }
         function startGame() {
-            configure(); level = 1; score = 0; gameOver = false; paused = false;
+            configure(); level = 1; score = 0; gameOver = false; paused = false; worldTime = 0;
             createLevel(); running = true; overlay.style.display = "none"; hud.style.display = "block";
             lastTime = performance.now();
             if (animationId) cancelAnimationFrame(animationId);
@@ -295,6 +306,7 @@
             draw(); animationId = requestAnimationFrame(loop);
         }
         function update(dt) {
+            worldTime += dt;
             if (keys.ArrowLeft || keys.a) player.x -= player.speed * dt;
             if (keys.ArrowRight || keys.d) player.x += player.speed * dt;
             if (keys.ArrowUp || keys.w) player.y -= player.speed * dt;
@@ -310,21 +322,29 @@
                 if (Math.hypot(player.x - h.x, player.y - hy) < 27) { energy -= .25 * dt; damageFlash = 8 }
             });
             surges.forEach(s => {
-                s.x += s.dir * s.speed * dt;
-                if (s.x < 70 || s.x > 930) s.dir *= -1;
-                s.phase += .12 * dt;
-                s.warning = Math.max(0, s.warning - dt);
-                let sy = s.y + Math.sin(s.phase) * 65;
-                let distance = Math.hypot(player.x - s.x, player.y - sy);
-                if (distance < 105) s.warning = 12;
-                if (distance < 30) { energy -= .8 * dt; damageFlash = 12; player.x += (player.x - s.x) * .025; player.y += (player.y - sy) * .025 }
+                s.x += s.dir * s.speed * dt; if (s.x < 70 || s.x > 930) s.dir *= -1;
+                s.phase += .12 * dt; s.warning = Math.max(0, s.warning - dt);
+                let sy = s.y + Math.sin(s.phase) * 65, d = Math.hypot(player.x - s.x, player.y - sy);
+                if (d < 105) s.warning = 12;
+                if (d < 30) { energy -= .8 * dt; damageFlash = 12 }
+            });
+            lasers.forEach(l => {
+                l.angle += l.speed * dt;
+                let x2 = l.x + Math.cos(l.angle) * l.length, y2 = l.y + Math.sin(l.angle) * l.length;
+                if (distanceToSegment(player.x, player.y, l.x, l.y, x2, y2) < 17) { energy -= .65 * dt; damageFlash = 10 }
             });
             warningTime = Math.max(0, warningTime - dt);
-            if (surges.some(s => s.warning > 0)) { warningTime = 5; document.getElementById("warning").style.display = "block" }
-            else if (warningTime === 0) document.getElementById("warning").style.display = "none";
+            if (surges.some(s => s.warning > 0)) warningTime = 5;
+            document.getElementById("warning").style.display = warningTime > 0 ? "block" : "none";
             damageFlash = Math.max(0, damageFlash - dt);
             barriers.forEach(b => {
                 if (player.x > b.x && player.x < b.x + b.width && player.y > b.y - 12 && player.y < b.y + b.height + 12) player.y += player.y < b.y ? -1.5 * dt : 1.5 * dt;
+            });
+            stations.forEach(s => {
+                s.pulse += .08 * dt;
+                if (s.active && Math.hypot(player.x - s.x, player.y - s.y) < 32) {
+                    energy = Math.min(150, energy + 25 * dt); s.active = false; toast("RECHARGE STATION ACTIVATED!");
+                }
             });
             blocks.forEach(b => {
                 if (!b.active && b.cell && !b.collected && Math.hypot(player.x - b.x, player.y - b.y) < 27) {
@@ -334,6 +354,11 @@
             particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt });
             particles = particles.filter(p => p.life > 0);
             updateHUD();
+        }
+        function distanceToSegment(px, py, x1, y1, x2, y2) {
+            let dx = x2 - x1, dy = y2 - y1;
+            let t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+            return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
         }
         function connect() {
             if (!running || paused || gameOver) return;
@@ -367,25 +392,26 @@
         }
         function draw() {
             ctx.clearRect(0, 0, 1000, 650);
-            let bg = ctx.createLinearGradient(0, 0, 1000, 650); bg.addColorStop(0, "#071629"); bg.addColorStop(1, "#102e43");
+            let env = environments[level - 1], bg = ctx.createLinearGradient(0, 0, 1000, 650);
+            bg.addColorStop(0, env.top); bg.addColorStop(1, env.bottom);
             ctx.fillStyle = bg; ctx.fillRect(0, 0, 1000, 650);
-            drawGrid();
+            drawGrid(env);
             ctx.save(); ctx.translate(player.x, player.y); ctx.scale(scale, scale); ctx.translate(-player.x, -player.y);
-            drawBlueprint(); drawBarriers(); drawBlocks(); drawHazards(); drawBridges(); drawSurges();
+            drawBlueprint(env); drawBarriers(); drawBlocks(); drawHazards(); drawBridges(); drawSurges(); drawLasers(); drawStations();
             ctx.restore(); drawParticles(); drawPlayer();
             if (damageFlash > 0) { ctx.fillStyle = "rgba(255,30,50," + (damageFlash / 50) + ")"; ctx.fillRect(0, 0, 1000, 650) }
             if (paused) drawPause(); if (gameOver) drawEnd();
         }
-        function drawGrid() {
-            ctx.strokeStyle = "#1b4560"; ctx.lineWidth = 1;
+        function drawGrid(env) {
+            ctx.strokeStyle = env.accent + "33"; ctx.lineWidth = 1;
             for (let x = 0; x <= 1000; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 650); ctx.stroke() }
             for (let y = 0; y <= 650; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1000, y); ctx.stroke() }
-            ctx.strokeStyle = "#1c718c"; ctx.lineWidth = 4; ctx.strokeRect(25, 70, 950, 555);
-            ctx.fillStyle = "#357b91"; ctx.font = "bold 17px Arial"; ctx.fillText("SUBSTATION RELAY TRENCH", 35, 52);
+            ctx.strokeStyle = env.accent; ctx.lineWidth = 3; ctx.strokeRect(25, 70, 950, 555);
+            ctx.fillStyle = env.accent; ctx.font = "bold 17px Arial"; ctx.fillText("SUBSTATION RELAY TRENCH", 35, 52);
         }
-        function drawBlueprint() {
-            ctx.save(); ctx.setLineDash([8, 7]); ctx.strokeStyle = "#4ceaff66"; ctx.lineWidth = 2; ctx.strokeRect(65, 90, 870, 500); ctx.setLineDash([]); ctx.restore();
-            ctx.fillStyle = "#62cce8"; ctx.font = "12px Arial"; ctx.fillText("PANTOGRAPH BLUEPRINT VIEW", 70, 112);
+        function drawBlueprint(env) {
+            ctx.save(); ctx.setLineDash([8, 7]); ctx.strokeStyle = env.accent + "66"; ctx.lineWidth = 2; ctx.strokeRect(65, 90, 870, 500); ctx.setLineDash([]); ctx.restore();
+            ctx.fillStyle = env.accent; ctx.font = "12px Arial"; ctx.fillText("PANTOGRAPH BLUEPRINT VIEW", 70, 112);
         }
         function drawBarriers() {
             barriers.forEach(b => { ctx.fillStyle = "#647b8a"; ctx.fillRect(b.x, b.y, b.width, b.height); ctx.fillStyle = "#b1c4d0"; ctx.fillRect(b.x, b.y, b.width, 3) });
@@ -407,15 +433,27 @@
         }
         function drawSurges() {
             surges.forEach(s => {
-                let y = s.y + Math.sin(s.phase) * 65;
-                ctx.save();
-                if (s.warning > 0) {
-                    ctx.strokeStyle = "#ffbf45"; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.arc(s.x, y, 105, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-                }
-                ctx.shadowBlur = 25; ctx.shadowColor = "#ff9b35"; ctx.strokeStyle = "#fff0a0"; ctx.lineWidth = 5;
-                ctx.beginPath(); ctx.moveTo(s.x - 28, y - 28); ctx.lineTo(s.x + 5, y - 5); ctx.lineTo(s.x - 12, y + 8); ctx.lineTo(s.x + 28, y + 28); ctx.stroke();
-                ctx.strokeStyle = "#ff9a30"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - 28, y - 28); ctx.lineTo(s.x + 5, y - 5); ctx.lineTo(s.x - 12, y + 8); ctx.lineTo(s.x + 28, y + 28); ctx.stroke();
-                ctx.restore();
+                let y = s.y + Math.sin(s.phase) * 65; ctx.save();
+                if (s.warning > 0) { ctx.strokeStyle = "#ffbf45"; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.arc(s.x, y, 105, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]) }
+                ctx.shadowBlur = 25; ctx.shadowColor = "#ff9b35"; ctx.strokeStyle = "#fff0a0"; ctx.lineWidth = 5; ctx.beginPath();
+                ctx.moveTo(s.x - 28, y - 28); ctx.lineTo(s.x + 5, y - 5); ctx.lineTo(s.x - 12, y + 8); ctx.lineTo(s.x + 28, y + 28); ctx.stroke(); ctx.restore();
+            });
+        }
+        function drawLasers() {
+            lasers.forEach(l => {
+                let x2 = l.x + Math.cos(l.angle) * l.length, y2 = l.y + Math.sin(l.angle) * l.length;
+                ctx.save(); ctx.shadowBlur = 18; ctx.shadowColor = "#ff4c91"; ctx.strokeStyle = "#ff4c91"; ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.moveTo(l.x, l.y); ctx.lineTo(x2, y2); ctx.stroke();
+                ctx.fillStyle = "#ffd1e1"; ctx.beginPath(); ctx.arc(l.x, l.y, 8, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+            });
+        }
+        function drawStations() {
+            stations.forEach(s => {
+                if (!s.active) return;
+                let r = 15 + Math.sin(s.pulse) * 3;
+                ctx.shadowBlur = 20; ctx.shadowColor = "#53ffad"; ctx.strokeStyle = "#53ffad"; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
+                ctx.fillStyle = "#53ffad"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center"; ctx.fillText("+", s.x, s.y + 4); ctx.textAlign = "left";
             });
         }
         function drawBridges() {
