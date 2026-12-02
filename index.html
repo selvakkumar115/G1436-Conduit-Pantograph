@@ -1,162 +1,199 @@
-
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>G1436 - Conduit Pantograph</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#050b18;color:#e5f5ff;font-family:Arial;overflow:hidden}
-canvas{display:block;width:100vw;height:100vh}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>G1436 - Conduit Pantograph</title>
+    <style>
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: #040a16;
+            color: #e9faff;
+            font-family: Arial;
+            overflow: hidden
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh
+        }
+    </style>
 </head>
+
 <body>
-<canvas id="game"></canvas>
-<script>
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
-let W,H,level=1,score=0,selected=null,blocks=[],bridges=[],surges=[];
-let state="menu",moves=0,flash=0;
-const colors={blue:"#31aaff",red:"#ff526f",green:"#40ffbd"};
-function resize(){
-canvas.width=W=innerWidth;
-canvas.height=H=innerHeight;
-}
-addEventListener("resize",resize);resize();
+    <canvas id="game"></canvas>
+    <script>
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+        let W, H, level = 1, state = "menu", blocks = [], bridges = [], surges = [];
+        let selected = null, dragging = false, score = 0, moves = 0, flash = 0;
+        let scale = 1, energy = 100, particles = [];
+        const C = { blue: "#38bfff", red: "#ff5577", green: "#39ffc0", gold: "#ffc45b" };
+        function resize() { canvas.width = W = innerWidth; canvas.height = H = innerHeight }
+        addEventListener("resize", resize); resize();
 
-function createLevel(){
-blocks=[
-{x:W*.23,y:H*.38,p:"blue",id:0},
-{x:W*.23,y:H*.62,p:"red",id:1},
-{x:W*.43,y:H*.38,p:"red",id:2},
-{x:W*.43,y:H*.62,p:"blue",id:3}
-];
-bridges=[];surges=[];selected=null;moves=0;score=0;
-if(level===2){
-for(let i=0;i<3;i++)
-surges.push({x:W*.15+i*W*.3,y:H*.5,r:25,v:2+i*.5});
-}
-}
-function start(){
-state="playing";createLevel();
-}
-function drawGrid(){
-ctx.strokeStyle="#132c42";ctx.lineWidth=1;
-for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}
-for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
-}
-function text(t,x,y,size=18,color="#dff5ff",align="left"){
-ctx.fillStyle=color;ctx.font=`bold ${size}px Arial`;
-ctx.textAlign=align;ctx.fillText(t,x,y);
-}
-function button(t,x,y,w,h,action){
-ctx.fillStyle="#12334b";ctx.fillRect(x,y,w,h);
-ctx.strokeStyle="#31aaff";ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
-text(t,x+w/2,y+h/2+6,17,"#ffffff","center");
-}
-function drawBlock(b){
-ctx.save();ctx.translate(b.x,b.y);
-ctx.shadowBlur=18;ctx.shadowColor=colors[b.p];
-ctx.fillStyle=colors[b.p];ctx.fillRect(-23,-23,46,46);
-ctx.shadowBlur=0;
-ctx.fillStyle="#071323";ctx.font="bold 22px Arial";
-ctx.textAlign="center";ctx.fillText(b.p==="blue"?"−":"+",0,8);
-ctx.restore();
-}
-function draw(){
-ctx.clearRect(0,0,W,H);
-ctx.fillStyle="#050b18";ctx.fillRect(0,0,W,H);
-drawGrid();
-if(state==="menu"){
-text("CONDUIT PANTOGRAPH",W/2,H*.28,38,"#4ccaff","center");
-text("SUBSTATION RELAY TRENCH SYSTEM",W/2,H*.28+38,15,"#8daec4","center");
-text("Pair opposite polarities to construct stable bridges.",W/2,H*.43,18,"#dff5ff","center");
-button("START MISSION",W/2-100,H*.56,200,50);
-text("LEVEL 1  •  ALIGNMENT TRAINING",W/2,H*.75,15,"#65d6ff","center");
-}
-if(state==="playing"){
-text("G1436  /  CONDUIT PANTOGRAPH",25,38,22,"#4ccaff");
-text("LEVEL "+level,25,70,15);
-text("BRIDGES: "+bridges.length+"/2",W-190,38,18,"#40ffbd");
-text("Select two opposite polarity blocks",W/2,H*.16,18,"#a8cce0","center");
-text("Moves: "+moves,25,H-25,15);
-ctx.strokeStyle="#2c718f";ctx.lineWidth=5;
-ctx.strokeRect(W*.12,H*.25,W*.76,H*.55);
-ctx.strokeStyle="#24516a";ctx.lineWidth=2;
-ctx.beginPath();ctx.moveTo(W*.55,H*.25);ctx.lineTo(W*.55,H*.8);ctx.stroke();
-
-bridges.forEach(b=>{
-ctx.strokeStyle="#40ffbd";ctx.lineWidth=8;
-ctx.shadowBlur=15;ctx.shadowColor="#40ffbd";
-ctx.beginPath();ctx.moveTo(b.x1,b.y1);ctx.lineTo(b.x2,b.y2);ctx.stroke();
-ctx.shadowBlur=0;
-});
-blocks.forEach(drawBlock);
-
-if(level===2){
-surges.forEach(s=>{
-ctx.fillStyle="#ffb13b";ctx.shadowBlur=25;ctx.shadowColor="#ff632d";
-ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();
-ctx.shadowBlur=0;
-text("⚡",s.x,s.y+7,20,"#fff","center");
-});
-}
-if(flash>0){text("VOLTAGE SURGE!",W/2,H*.88,22,"#ff526f","center");flash--}
-}
-if(state==="win"||state==="lose"){
-text(state==="win"?"BRIDGE STABILIZED!":"SYSTEM OVERLOADED",W/2,H*.35,34,state==="win"?"#40ffbd":"#ff526f","center");
-text(state==="win"?"Mission completed successfully.":"Your conduit was struck by a voltage surge.",W/2,H*.45,17,"#dff5ff","center");
-button("RESTART",W/2-90,H*.58,180,50);
-if(state==="win"&&level===1){
-button("NEXT LEVEL",W/2-90,H*.68,180,45);
-}
-}
-requestAnimationFrame(draw);
-}
-function click(x,y){
-if(state==="menu"){start();return}
-if(state==="win"){
-if(level===1&&y>H*.66&&y<H*.77){level=2;start();return}
-if(y>H*.55&&y<H*.8){level=1;start();return}
-}
-if(state==="lose"){level=1;start();return}
-if(state!=="playing")return;
-let hit=blocks.find(b=>Math.abs(b.x-x)<32&&Math.abs(b.y-y)<32);
-if(hit){
-if(selected===null){selected=hit;return}
-if(selected===hit){selected=null;return}
-if(selected.p!==hit.p){
-bridges.push({x1:selected.x,y1:selected.y,x2:hit.x,y2:hit.y});
-blocks=blocks.filter(b=>b!==selected&&b!==hit);
-score++;moves++;selected=null;
-if(bridges.length>=2){state="win"}
-}else selected=hit;
-}
-}
-canvas.addEventListener("click",e=>click(e.clientX,e.clientY));
-canvas.addEventListener("touchstart",e=>{
-e.preventDefault();let t=e.touches[0];click(t.clientX,t.clientY);
-},{passive:false});
-function update(){
-if(state==="playing"&&level===2){
-surges.forEach(s=>{
-s.x+=s.v;
-if(s.x>W*.85||s.x<W*.15)s.v*=-1;
-blocks.forEach(b=>{
-if(Math.hypot(s.x-b.x,s.y-b.y)<s.r+20){
-state="lose";flash=30;
-}
-});
-});
-}
-}
-setInterval(update,30);
-addEventListener("keydown",e=>{
-if(e.key==="Escape"){state="menu";level=1}
-if(e.key==="r"||e.key==="R"){start()}
-});
-draw();
-</script>
+        function createLevel() {
+            blocks = [
+                { x: W * .19, y: H * .38, p: "blue", id: 0 },
+                { x: W * .19, y: H * .62, p: "red", id: 1 },
+                { x: W * .39, y: H * .38, p: "red", id: 2 },
+                { x: W * .39, y: H * .62, p: "blue", id: 3 }
+            ];
+            bridges = []; surges = []; particles = [];
+            selected = null; score = 0; moves = 0; energy = 100; scale = 1;
+            if (level >= 2) {
+                for (let i = 0; i < level; i++)surges.push({ x: W * .2 + i * W * .2, y: H * .55, r: 17 + level * 2, v: 2 + i * .4 });
+            }
+        }
+        function start() { state = "playing"; createLevel() }
+        function txt(t, x, y, s = 18, c = "#e9faff", a = "left") {
+            ctx.fillStyle = c; ctx.font = "bold " + s + "px Arial"; ctx.textAlign = a; ctx.fillText(t, x, y)
+        }
+        function panel(x, y, w, h) {
+            ctx.fillStyle = "#0a1c30"; ctx.fillRect(x, y, w, h);
+            ctx.strokeStyle = "#245577"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h)
+        }
+        function button(t, x, y, w, h) {
+            panel(x, y, w, h); txt(t, x + w / 2, y + h / 2 + 6, 17, "#fff", "center")
+        }
+        function drawBlock(b) {
+            ctx.save(); ctx.translate(b.x, b.y);
+            ctx.shadowBlur = 22; ctx.shadowColor = C[b.p];
+            ctx.fillStyle = C[b.p]; ctx.fillRect(-21, -21, 42, 42);
+            ctx.shadowBlur = 0; txt(b.p === "blue" ? "−" : "+ ", 0, 8, 25, "#071323", "center");
+            ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.strokeRect(-21, -21, 42, 42);
+            ctx.restore()
+        }
+        function drawBlueprint() {
+            panel(25, H * .25, W * .24, H * .52);
+            txt("MINI BLUEPRINT", 45, H * .25 + 30, 16, C.blue);
+            for (let i = 0; i < 2; i++) {
+                let y = H * .25 + 110 + i * H * .20;
+                ctx.strokeStyle = "#36627b"; ctx.setLineDash([5, 5]);
+                ctx.strokeRect(W * .07, y - 18, W * .14, 36);
+                ctx.setLineDash([]);
+                txt(i === 0 ? "−" : "+", W * .14, y + 7, 25, C[i === 0 ? "blue" : "red"], "center");
+            }
+        }
+        function drawWall() {
+            panel(W * .36, H * .25, W * .59, H * .52);
+            txt("GIANT CONDUIT WALL", W * .39, H * .25 + 30, 16, C.green);
+            ctx.strokeStyle = "#204b64"; ctx.lineWidth = 3;
+            for (let i = 0; i < 3; i++) {
+                ctx.strokeRect(W * .40 + i * W * .17, H * .36, W * .13, H * .30)
+            }
+            bridges.forEach(b => {
+                ctx.strokeStyle = C.green; ctx.lineWidth = 8;
+                ctx.shadowBlur = 16; ctx.shadowColor = C.green;
+                ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+                ctx.shadowBlur = 0;
+            })
+        }
+        function drawSurges() {
+            surges.forEach(s => {
+                ctx.fillStyle = C.gold; ctx.shadowBlur = 24; ctx.shadowColor = "#ff6233";
+                ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+                ctx.shadowBlur = 0; txt("⚡", s.x, s.y + 7, 19, "#fff", "center")
+            })
+        }
+        function draw() {
+            ctx.clearRect(0, 0, W, H);
+            ctx.fillStyle = "#040a16"; ctx.fillRect(0, 0, W, H);
+            for (let x = 0; x < W; x += 40) { ctx.strokeStyle = "#10253a"; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke() }
+            for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke() }
+            if (state === "menu") {
+                txt("CONDUIT PANTOGRAPH", W / 2, H * .28, 38, C.blue, "center");
+                txt("PLASMA RELAY CONTROL SYSTEM", W / 2, H * .28 + 35, 16, "#93b5c9", "center");
+                txt("Connect opposite polarity blocks to build stable bridges.", W / 2, H * .43, 17, "#d9f4ff", "center");
+                button("START MISSION", W / 2 - 100, H * .55, 200, 50);
+                txt("5-STAGE SUBSTATION CHALLENGE", W / 2, H * .75, 15, C.green, "center");
+            }
+            if (state === "playing") {
+                txt("G1436 / CONDUIT PANTOGRAPH", 25, 35, 21, C.blue);
+                txt("LEVEL " + level + " / 5", 25, 65, 15);
+                txt("ENERGY " + Math.round(energy) + "%", W - 180, 35, 16, C.gold);
+                txt("BRIDGES " + bridges.length + "/2", W - 180, 65, 16, C.green);
+                drawBlueprint(); drawWall();
+                blocks.forEach(drawBlock);
+                drawSurges();
+                panel(W * .36, H * .82, W * .58, 45);
+                txt("PANTOGRAPH SCALE", W * .39, H * .82 + 28, 14, C.blue);
+                txt(scale.toFixed(1) + "x", W * .91, H * .82 + 28, 16, C.green, "right");
+                ctx.fillStyle = "#21415a"; ctx.fillRect(W * .58, H * .82 + 17, W * .25, 9);
+                ctx.fillStyle = C.blue; ctx.fillRect(W * .58, H * .82 + 17, W * .25 * ((scale - .5) / 2), 9);
+                txt("Use + / - or mouse wheel to scale", W * .39, H * .94, 13, "#a9c9dc");
+                txt("MOVES: " + moves, 25, H * .94, 14);
+            }
+            if (state === "win" || state === "lose") {
+                txt(state === "win" ? "BRIDGE STABILIZED!" : "SYSTEM OVERLOADED", W / 2, H * .36, 35, state === "win" ? C.green : "#ff5577", "center");
+                txt(state === "win" ? "Substation connection secured." : "Voltage surge destroyed the linkage.", W / 2, H * .46, 17, "#e9faff", "center");
+                button("RESTART", W / 2 - 90, H * .57, 180, 48);
+                if (state === "win" && level < 5) button("NEXT LEVEL", W / 2 - 90, H * .68, 180, 45);
+            }
+            requestAnimationFrame(draw)
+        }
+        function pointerDown(x, y) {
+            if (state === "menu") { start(); return }
+            if (state === "win") {
+                if (level < 5 && y > H * .66 && y < H * .78) { level++; start(); return }
+                if (y > H * .54 && y < H * .64) { start(); return }
+            }
+            if (state === "lose") { level = 1; start(); return }
+            if (state !== "playing") return;
+            let b = blocks.find(v => Math.hypot(v.x - x, v.y - y) < 35);
+            if (b) { selected = b; dragging = true }
+        }
+        function pointerMove(x, y) {
+            if (dragging && selected) {
+                selected.x = Math.max(40, Math.min(W - 40, x));
+                selected.y = Math.max(H * .28, Math.min(H * .76, y));
+            }
+        }
+        function pointerUp() {
+            if (!dragging || !selected) return;
+            dragging = false;
+            let target = blocks.find(b => b !== selected && b.p !== selected.p && Math.hypot(b.x - selected.x, b.y - selected.y) < 100);
+            if (target) {
+                bridges.push({ x1: selected.x, y1: selected.y, x2: target.x, y2: target.y });
+                blocks = blocks.filter(b => b !== selected && b !== target);
+                score++; energy = Math.min(100, energy + 10); moves++;
+                if (bridges.length >= 2) state = "win";
+            } else { moves++; energy -= 5; if (energy <= 0) state = "lose" }
+            selected = null;
+        }
+        canvas.addEventListener("mousedown", e => pointerDown(e.clientX, e.clientY));
+        canvas.addEventListener("mousemove", e => pointerMove(e.clientX, e.clientY));
+        canvas.addEventListener("mouseup", pointerUp);
+        canvas.addEventListener("touchstart", e => { e.preventDefault(); let t = e.touches[0]; pointerDown(t.clientX, t.clientY) }, { passive: false });
+        canvas.addEventListener("touchmove", e => { e.preventDefault(); let t = e.touches[0]; pointerMove(t.clientX, t.clientY) }, { passive: false });
+        canvas.addEventListener("touchend", pointerUp);
+        canvas.addEventListener("wheel", e => { if (state === "playing") scale = Math.max(.5, Math.min(2, scale + (e.deltaY < 0 ? .1 : -.1))) });
+        addEventListener("keydown", e => {
+            if (e.key === "+" || e.key === "=") scale = Math.min(2, scale + .1);
+            if (e.key === "-") scale = Math.max(.5, scale - .1);
+            if (e.key === "r" || e.key === "R") start();
+            if (e.key === "Escape") { state = "menu"; level = 1 }
+        });
+        setInterval(() => {
+            if (state !== "playing") return;
+            if (level >= 2) {
+                surges.forEach(s => {
+                    s.x += s.v;
+                    if (s.x > W * .91 || s.x < W * .38) s.v *= -1;
+                    blocks.forEach(b => { if (Math.hypot(s.x - b.x, s.y - b.y) < s.r + 15) state = "lose" });
+                });
+                energy = Math.max(0, energy - .025);
+                if (energy <= 0) state = "lose";
+            }
+        }, 30);
+        draw();
+    </script>
 </body>
+
 </html>
