@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>G1436 - Conduit Pantograph</title>
     <style>
         * {
@@ -12,122 +12,111 @@
 
         body {
             margin: 0;
-            background: #07111d;
-            color: #eaf7ff;
-            font-family: Arial, sans-serif;
+            background: #06111d;
+            color: #eaf8ff;
+            font-family: Arial;
             overflow: hidden
         }
 
-        #gameWrap {
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            flex-direction: column
-        }
-
         header {
-            min-height: 65px;
-            padding: 12px 20px;
-            background: #0b1c2b;
+            height: auto;
+            min-height: 62px;
+            padding: 12px 18px;
+            background: #0c2031;
             display: flex;
-            align-items: center;
             justify-content: space-between;
-            border-bottom: 1px solid #17435b;
+            align-items: center;
             gap: 12px;
-            flex-wrap: wrap
+            flex-wrap: wrap;
+            border-bottom: 1px solid #24607b
         }
 
         h1 {
-            font-size: 19px;
-            margin: 0;
-            color: #52dfff;
-            letter-spacing: 2px
+            font-size: 18px;
+            color: #54e5ff;
+            letter-spacing: 2px;
+            margin: 0
         }
 
         #stats {
             display: flex;
-            gap: 16px;
+            gap: 14px;
             flex-wrap: wrap;
-            font-size: 13px
+            font-size: 12px
         }
 
-        .stat span {
-            color: #55e4ff;
+        #stats span {
+            color: #55e5ff;
             font-weight: bold
         }
 
         #game {
             display: block;
             width: 100%;
-            flex: 1;
-            min-height: 0;
+            height: calc(100vh - 105px);
             touch-action: none
         }
 
         footer {
-            padding: 9px;
-            background: #0b1c2b;
+            height: 43px;
+            background: #0c2031;
             text-align: center;
-            color: #7896a9;
-            font-size: 12px
+            padding: 13px;
+            color: #7998aa;
+            font-size: 11px
         }
 
         .overlay {
             position: fixed;
             inset: 0;
-            background: #020914eF;
+            background: #020914ed;
             display: flex;
             align-items: center;
             justify-content: center;
-            z-index: 5;
-            padding: 18px
+            padding: 15px;
+            z-index: 5
         }
 
         .panel {
             width: min(480px, 100%);
-            background: #10283a;
-            border: 1px solid #36cfff;
-            border-radius: 18px;
-            padding: 28px;
+            background: #102a40;
+            border: 1px solid #38d9ff;
+            border-radius: 16px;
+            padding: 26px;
             text-align: center;
-            box-shadow: 0 0 45px #00c8ff25
+            box-shadow: 0 0 40px #00cfff24
         }
 
         .panel h2 {
-            color: #55e6ff;
-            font-size: 27px;
-            margin: 0 0 12px
+            color: #57e6ff;
+            font-size: 26px;
+            margin-top: 0
         }
 
         .panel p {
-            color: #b5ccda;
+            color: #b7cedb;
             line-height: 1.6;
             font-size: 14px
         }
 
         button {
-            border: 1px solid #45dfff;
-            background: #123d55;
-            color: #eafaff;
-            padding: 11px 18px;
-            border-radius: 8px;
-            cursor: pointer;
+            background: #123e57;
+            color: white;
+            border: 1px solid #46dfff;
+            padding: 11px 17px;
             margin: 5px;
-            font-weight: bold
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer
         }
 
         button:hover {
             background: #087da0
         }
 
-        button.primary {
-            background: #08a8ce;
-            color: #001521
-        }
-
-        button:disabled {
-            opacity: .4;
-            cursor: not-allowed
+        .primary {
+            background: #079fc4;
+            color: #001722
         }
 
         .hidden {
@@ -136,77 +125,49 @@
 
         #tutorial {
             position: fixed;
-            left: 50%;
-            top: 85px;
-            transform: translateX(-50%);
             z-index: 3;
-            background: #102c40ed;
-            border: 1px solid #36cfff;
-            border-radius: 10px;
-            padding: 12px 18px;
+            top: 75px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #10334aee;
+            border: 1px solid #48dfff;
+            border-radius: 9px;
+            padding: 12px;
             text-align: center;
             width: min(520px, 92%);
-            font-size: 13px;
-            color: #dff8ff;
-            pointer-events: none
+            font-size: 13px
         }
 
         #toast {
             position: fixed;
-            bottom: 65px;
+            z-index: 4;
+            bottom: 60px;
             left: 50%;
             transform: translateX(-50%);
-            background: #0d3447;
-            border: 1px solid #46dfff;
+            background: #10374c;
+            border: 1px solid #49dcff;
+            padding: 12px 20px;
             border-radius: 9px;
-            padding: 11px 20px;
-            z-index: 4;
             display: none;
             text-align: center
-        }
-
-        #comboLabel {
-            color: #ffe37a
-        }
-
-        @media(max-width:600px) {
-            header {
-                padding: 8px 10px
-            }
-
-            h1 {
-                font-size: 15px
-            }
-
-            #stats {
-                gap: 8px;
-                font-size: 11px
-            }
-
-            .panel {
-                padding: 20px
-            }
         }
     </style>
 </head>
 
 <body>
-    <div id="gameWrap">
-        <header>
-            <h1>⚡ CONDUIT PANTOGRAPH</h1>
-            <div id="stats">
-                <div class="stat">LEVEL <span id="levelLabel">1/5</span></div>
-                <div class="stat">ENERGY <span id="energyLabel">100</span>%</div>
-                <div class="stat">SCORE <span id="scoreLabel">0</span></div>
-                <div class="stat">LINKS <span id="linksLabel">0</span></div>
-                <div class="stat" id="comboLabel">COMBO x1</div>
-            </div>
-        </header>
-        <canvas id="game"></canvas>
-        <footer>
-            MOVE: WASD / ARROWS · CONNECT: SPACE / CLICK · ZOOM: MOUSE WHEEL · PAUSE: ESC · RESTART: R · SOUND: M
-        </footer>
-    </div>
+    <header>
+        <h1>⚡ CONDUIT PANTOGRAPH</h1>
+        <div id="stats">
+            <div>LEVEL <span id="level">1/5</span></div>
+            <div>ENERGY <span id="energy">100</span>%</div>
+            <div>SCORE <span id="score">0</span></div>
+            <div>LINKS <span id="links">0</span></div>
+            <div>COMBO <span id="combo">x1</span></div>
+        </div>
+    </header>
+    <canvas id="game"></canvas>
+    <footer>WASD / ARROWS: MOVE · SPACE: CONNECT · CLICK: MOVE · WHEEL: ZOOM · ESC: PAUSE · R: RESTART · M: SOUND
+    </footer>
 
     <div id="tutorial" class="hidden"></div>
     <div id="toast"></div>
@@ -214,26 +175,24 @@
     <div class="overlay" id="menu">
         <div class="panel">
             <h2>CONDUIT PANTOGRAPH</h2>
-            <p>Restore the substation network. Connect matching opposite-polarity terminals, collect energy cells and
-                avoid electrical hazards.</p>
-            <p><b>Five missions. One power network. Can you restore it?</b></p>
-            <p>Choose your difficulty:</p>
-            <button onclick="setDifficulty('easy')">EASY</button>
-            <button onclick="setDifficulty('normal')">NORMAL</button>
-            <button onclick="setDifficulty('hard')">HARD</button>
+            <p>Restore five substation networks, overcome dangerous voltage surges and defeat the Master Power Core.</p>
+            <p>Choose difficulty</p>
+            <button onclick="difficulty='easy'">EASY</button>
+            <button onclick="difficulty='normal'">NORMAL</button>
+            <button onclick="difficulty='hard'">HARD</button>
             <br>
             <button class="primary" onclick="startGame()">START MISSION</button>
-            <p id="savedScore"></p>
+            <p id="record"></p>
         </div>
     </div>
 
     <div class="overlay hidden" id="pause">
         <div class="panel">
             <h2>MISSION PAUSED</h2>
-            <p>Your substation is waiting.</p>
+            <p>Power systems are on standby.</p>
             <button class="primary" onclick="resumeGame()">RESUME</button>
             <button onclick="restartLevel()">RESTART LEVEL</button>
-            <button onclick="toggleSound()">SOUND ON / OFF</button>
+            <button onclick="toggleSound()">TOGGLE SOUND</button>
             <button onclick="showMenu()">MAIN MENU</button>
         </div>
     </div>
@@ -250,387 +209,263 @@
 
     <script>
         "use strict";
-
         const canvas = document.getElementById("game");
         const ctx = canvas.getContext("2d");
-
         let W = 0, H = 0;
-        let state = "menu";
-        let level = 1;
-        let energy = 100;
-        let score = 0;
-        let connections = 0;
-        let collected = 0;
-        let combo = 1;
-        let bestCombo = 1;
-        let comboTimer = 0;
-        let missionStartTime = 0;
-        let missionTime = 0;
-        let fastConnections = 0;
-        let totalConnections = 0;
-        let difficulty = "normal";
-        let soundOn = true;
-        let lastTime = 0;
-        let elapsed = 0;
-        let zoom = 1;
-        let shake = 0;
-        let levelCompleting = false;
-        let tutorialStep = 0;
-        let tutorialDismissed = false;
-        let toastTimer = 0;
+        function resize() {
+            const r = canvas.getBoundingClientRect();
+            const d = Math.min(devicePixelRatio || 1, 2);
+            W = r.width; H = r.height;
+            canvas.width = W * d; canvas.height = H * d;
+            ctx.setTransform(d, 0, 0, d, 0, 0);
+        }
+        window.addEventListener("resize", resize); resize();
 
+        let state = "menu", level = 1, difficulty = "normal";
+        let energy = 100, score = 0, connections = 0, collected = 0;
+        let combo = 1, bestCombo = 1, comboTimer = 0;
+        let missionTime = 0, startTime = 0;
+        let fastConnections = 0, zoom = 1, shake = 0, elapsed = 0;
+        let lastTime = 0, levelCompleting = false, tutorialStep = 0;
+        let tutorialDismissed = false, soundOn = true;
         let player = { x: 100, y: 100, r: 13, speed: 210 };
-        let terminals = [];
-        let cells = [];
-        let hazards = [];
-        let barriers = [];
-        let bridges = [];
-        let particles = [];
-        let ambient = [];
-        let pulses = [];
+        let terminals = [], cells = [], hazards = [], barriers = [], bridges = [];
+        let particles = [], ambient = [], pulses = [], cores = [];
+        let keys = {};
 
         const missions = [
-            { name: "FIRST CONNECTION", target: 2, cells: 0, description: "Connect two opposite-polarity terminal pairs." },
-            { name: "ENERGY COLLECTOR", target: 2, cells: 2, description: "Make two connections and collect two energy cells." },
-            { name: "DUAL NETWORK", target: 4, cells: 1, description: "Build four links and collect one energy cell." },
-            { name: "POWER RESERVE", target: 3, cells: 3, description: "Build three links and collect three energy cells." },
-            { name: "MASTER RESTORATION", target: 5, cells: 2, description: "Complete five links and collect two energy cells." }
+            { name: "FIRST CONNECTION", links: 2, cells: 0 },
+            { name: "ENERGY COLLECTOR", links: 2, cells: 2 },
+            { name: "DUAL NETWORK", links: 4, cells: 1 },
+            { name: "POWER RESERVE", links: 3, cells: 3 },
+            { name: "MASTER SUBSTATION", links: 5, cells: 2 }
         ];
-
-        const difficultySettings = {
-            easy: { drain: 0.65, hazard: 0.7, speed: 0.9 },
+        const settings = {
+            easy: { drain: .65, hazard: .7, speed: .9 },
             normal: { drain: 1, hazard: 1, speed: 1 },
             hard: { drain: 1.35, hazard: 1.35, speed: 1.15 }
         };
-
         let highScore = Number(localStorage.getItem("pantographHighScore") || 0);
         let achievements = JSON.parse(localStorage.getItem("pantographAchievements") || "[]");
 
-        function resize() {
-            const rect = canvas.getBoundingClientRect();
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            W = rect.width; H = rect.height;
-            canvas.width = Math.floor(W * dpr);
-            canvas.height = Math.floor(H * dpr);
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const rand = (a, b) => Math.random() * (b - a) + a;
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+        function hud() {
+            document.getElementById("level").textContent = level + "/5";
+            document.getElementById("energy").textContent = Math.ceil(energy);
+            document.getElementById("score").textContent = score;
+            document.getElementById("links").textContent = connections;
+            document.getElementById("combo").textContent = "x" + combo + " (BEST x" + bestCombo + ")";
         }
-        window.addEventListener("resize", resize);
-        resize();
+        function toast(s) {
+            const e = document.getElementById("toast");
+            e.textContent = s; e.style.display = "block"; toastTime = 2;
+        }
+        let toastTime = 0;
 
-        function rand(min, max) { return Math.random() * (max - min) + min }
-        function clamp(v, a, b) { return Math.max(a, Math.min(b, v)) }
-        function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y) }
-
-        function setDifficulty(value) {
-            difficulty = value;
-            showToast("DIFFICULTY: " + value.toUpperCase());
+        let audio = null, master = null;
+        function initAudio() {
+            if (!soundOn) return;
+            try {
+                if (!audio) {
+                    audio = new (window.AudioContext || window.webkitAudioContext)();
+                    master = audio.createGain(); master.gain.value = .2;
+                    master.connect(audio.destination);
+                }
+                if (audio.state === "suspended") audio.resume();
+            } catch (e) { }
+        }
+        function tone(f, d, type = "sine") {
+            if (!soundOn) return;
+            initAudio(); if (!audio) return;
+            try {
+                const o = audio.createOscillator(), g = audio.createGain();
+                o.type = type; o.frequency.value = f;
+                g.gain.setValueAtTime(.12, audio.currentTime);
+                g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + d);
+                o.connect(g); g.connect(master); o.start(); o.stop(audio.currentTime + d);
+            } catch (e) { }
+        }
+        function toggleSound() {
+            soundOn = !soundOn;
+            if (master) master.gain.value = soundOn ? .2 : 0;
+            toast(soundOn ? "SOUND ENABLED" : "SOUND MUTED");
         }
 
-        function showToast(message) {
-            const el = document.getElementById("toast");
-            el.textContent = message;
-            el.style.display = "block";
-            toastTimer = 2;
-        }
-
-        function updateHUD() {
-            document.getElementById("levelLabel").textContent = level + "/5";
-            document.getElementById("energyLabel").textContent = Math.max(0, Math.ceil(energy));
-            document.getElementById("scoreLabel").textContent = score;
-            document.getElementById("linksLabel").textContent = connections;
-            document.getElementById("comboLabel").textContent = "COMBO x" + combo + " | BEST x" + bestCombo;
-        }
-
-        function showTutorial() {
-            const box = document.getElementById("tutorial");
-            if (level !== 1 || tutorialDismissed) {
-                box.classList.add("hidden");
-                return;
+        function burst(x, y, color, n = 18) {
+            for (let i = 0; i < n; i++) {
+                const a = rand(0, Math.PI * 2), s = rand(30, 170);
+                particles.push({
+                    x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+                    life: rand(.3, .9), size: rand(2, 5), color
+                });
             }
-            const messages = [
-                "STEP 1: Move your technician using WASD or the arrow keys.",
-                "STEP 2: Stand near a terminal and press SPACE to connect it.",
-                "STEP 3: Connect BLUE (+) terminals with ORANGE (−) terminals.",
-                "STEP 4: Collect GREEN energy cells to restore your power.",
-                "LEVEL 1 IS SAFE: Learn the network before hazards appear."
+        }
+
+        function tutorial() {
+            const e = document.getElementById("tutorial");
+            if (level !== 1 || tutorialDismissed) { e.classList.add("hidden"); return }
+            const steps = [
+                "STEP 1: Move with WASD or arrow keys.",
+                "STEP 2: Stand near a terminal and press SPACE.",
+                "STEP 3: Connect BLUE (+) with ORANGE (−).",
+                "STEP 4: Collect GREEN energy cells.",
+                "STEP 5: Level 1 is safe. Hazards begin at Level 2."
             ];
-            if (tutorialStep < messages.length) {
-                box.textContent = messages[tutorialStep] + "  (Press SPACE to continue)";
-                box.classList.remove("hidden");
-            } else {
-                box.classList.add("hidden");
-            }
-        }
-
-        function makeTerminal(x, y, polarity, pair) {
-            return { x, y, polarity, pair, connected: false, r: 14 };
+            if (tutorialStep < steps.length) {
+                e.textContent = steps[tutorialStep] + " (SPACE to continue)";
+                e.classList.remove("hidden");
+            } else e.classList.add("hidden");
         }
 
         function createLevel() {
-            energy = 100;
-            connections = 0;
-            collected = 0;
-            combo = 1;
-            comboTimer = 0;
-            missionTime = 0;
-            fastConnections = 0;
-            totalConnections = 0;
-            levelCompleting = false;
-            missionStartTime = performance.now();
-            terminals = [];
-            cells = [];
-            hazards = [];
-            barriers = [];
-            bridges = [];
-            particles = [];
-            pulses = [];
-            tutorialStep = 0;
+            energy = 100; connections = 0; collected = 0; combo = 1; comboTimer = 0;
+            missionTime = 0; fastConnections = 0; levelCompleting = false;
+            startTime = performance.now();
+            terminals = []; cells = []; hazards = []; barriers = []; bridges = [];
+            particles = []; pulses = []; cores = []; tutorialStep = 0;
 
-            const count = missions[level - 1].target;
-            const margin = 65;
-            const usableW = Math.max(250, W - margin * 2);
-            const usableH = Math.max(220, H - margin * 2);
-
-            for (let i = 0; i < count; i++) {
-                const x1 = margin + rand(0, usableW * .35);
-                const y1 = margin + rand(0, usableH);
-                const x2 = margin + usableW * .55 + rand(0, usableW * .35);
-                const y2 = margin + rand(0, usableH);
-                terminals.push(makeTerminal(x1, y1, "+", i));
-                terminals.push(makeTerminal(x2, y2, "-", i));
+            const m = missions[level - 1], margin = 65;
+            for (let i = 0; i < m.links; i++) {
+                const x1 = rand(margin, Math.max(margin + 20, W * .42));
+                const y1 = rand(margin, Math.max(margin + 20, H - margin));
+                const x2 = rand(Math.max(W * .55, margin + 20), W - margin);
+                const y2 = rand(margin, Math.max(margin + 20, H - margin));
+                terminals.push({ x: x1, y: y1, polarity: "+", pair: i, connected: false, r: 14 });
+                terminals.push({ x: x2, y: y2, polarity: "-", pair: i, connected: false, r: 14 });
             }
-
-            for (let i = 0; i < missions[level - 1].cells; i++) {
-                cells.push({
-                    x: rand(margin, W - margin),
-                    y: rand(margin, H - margin),
-                    r: 10, taken: false
-                });
+            for (let i = 0; i < m.cells; i++) {
+                cells.push({ x: rand(margin, W - margin), y: rand(margin, H - margin), taken: false, r: 10 });
             }
+            const s = settings[difficulty];
 
-            const settings = difficultySettings[difficulty];
-
-            // Level 1 is a safe tutorial: no surges or lasers.
-            // Electrical surges start at level 2.
             if (level >= 2) {
-                const surgeCount = Math.max(1, level - 1);
-                for (let i = 0; i < surgeCount; i++) {
+                for (let i = 0; i < level - 1; i++) {
                     hazards.push({
-                        type: "surge",
-                        x: rand(100, W - 100),
-                        y: rand(100, H - 100),
-                        baseX: rand(100, W - 100),
-                        baseY: rand(100, H - 100),
-                        phase: rand(0, 6.28),
-                        speed: (.65 + level * .12) * settings.hazard,
-                        r: 13
+                        x: rand(100, W - 100), y: rand(100, H - 100),
+                        bx: rand(100, W - 100), by: rand(100, H - 100),
+                        phase: rand(0, 6), speed: (.7 + level * .12) * s.hazard, r: 13
                     });
                 }
             }
-
-            // Lasers start at level 3.
             if (level >= 3) {
-                const laserCount = level - 2;
-                for (let i = 0; i < laserCount; i++) {
+                for (let i = 0; i < level - 2; i++) {
                     barriers.push({
-                        x: rand(100, W - 150),
-                        y: rand(100, H - 100),
-                        width: 70 + level * 7,
-                        height: 12,
-                        phase: rand(0, 6.28),
-                        active: true
+                        x: rand(100, W - 150), y: rand(100, H - 100),
+                        width: 80, height: 13, phase: rand(0, 6), moving: false
                     });
                 }
             }
-
-            // Advanced moving barriers in the final two levels.
             if (level >= 4) {
                 for (let i = 0; i < level - 3; i++) {
                     barriers.push({
-                        x: rand(100, W - 130),
-                        y: rand(100, H - 100),
-                        width: 85,
-                        height: 15,
-                        phase: rand(0, 6.28),
-                        active: true,
-                        moving: true
+                        x: rand(100, W - 150), y: rand(100, H - 100),
+                        width: 100, height: 15, phase: rand(0, 6), moving: true
                     });
                 }
             }
 
-            player.x = W / 2;
-            player.y = H / 2;
-            player.speed = 210 * settings.speed;
-
-            for (let i = 0; i < 90; i++) {
-                ambient.push({
-                    x: rand(0, W), y: rand(0, H),
-                    r: rand(1, 2.5), speed: rand(5, 20),
-                    phase: rand(0, 6.28)
-                });
+            // Final-level boss: a moving Master Power Core.
+            if (level === 5) {
+                cores.push({ x: W / 2, y: H / 2, r: 27, hp: 5, maxHp: 5, phase: 0 });
+                for (let i = 0; i < 3; i++) {
+                    hazards.push({
+                        x: rand(100, W - 100), y: rand(100, H - 100),
+                        bx: rand(100, W - 100), by: rand(100, H - 100),
+                        phase: rand(0, 6), speed: 1.2 * s.hazard, r: 15
+                    });
+                }
             }
 
-            updateHUD();
-            showTutorial();
+            player.x = W / 2; player.y = H / 2;
+            player.speed = 210 * s.speed;
+            ambient = [];
+            for (let i = 0; i < 90; i++)ambient.push({
+                x: rand(0, W), y: rand(0, H), r: rand(1, 2.5),
+                speed: rand(5, 20), phase: rand(0, 6)
+            });
+            hud(); tutorial();
         }
 
         function startGame() {
             document.getElementById("menu").classList.add("hidden");
-            document.getElementById("pause").classList.add("hidden");
-            document.getElementById("result").classList.add("hidden");
-            state = "playing";
-            level = 1;
-            score = 0;
+            state = "playing"; level = 1; score = 0;
             tutorialDismissed = false;
-            createLevel();
-            initAudio();
+            initAudio(); createLevel();
         }
-
         function restartLevel() {
-            document.getElementById("result").classList.add("hidden");
             document.getElementById("pause").classList.add("hidden");
-            state = "playing";
-            createLevel();
+            document.getElementById("result").classList.add("hidden");
+            state = "playing"; createLevel();
         }
-
+        function pauseGame() {
+            if (state !== "playing") return;
+            state = "paused"; document.getElementById("pause").classList.remove("hidden");
+        }
+        function resumeGame() {
+            state = "playing"; document.getElementById("pause").classList.add("hidden");
+            lastTime = performance.now();
+        }
         function showMenu() {
             state = "menu";
             document.getElementById("pause").classList.add("hidden");
             document.getElementById("result").classList.add("hidden");
             document.getElementById("menu").classList.remove("hidden");
-            document.getElementById("savedScore").textContent = "PERSONAL BEST: " + highScore;
         }
-
-        function pauseGame() {
-            if (state !== "playing") return;
-            state = "paused";
-            document.getElementById("pause").classList.remove("hidden");
-        }
-
-        function resumeGame() {
-            state = "playing";
-            document.getElementById("pause").classList.add("hidden");
-            lastTime = performance.now();
-        }
-
         function nextLevel() {
-            if (level >= 5) {
-                endGame(true);
-                return;
-            }
+            if (level >= 5) { endGame(true); return }
             level++;
             document.getElementById("result").classList.add("hidden");
-            state = "playing";
-            createLevel();
+            state = "playing"; createLevel();
         }
-
-        function endGame(victory) {
+        function endGame(win) {
             state = "result";
             document.getElementById("result").classList.remove("hidden");
             document.getElementById("resultTitle").textContent =
-                victory ? "SUBSTATION RESTORED!" : "POWER FAILURE";
-            document.getElementById("resultText").textContent =
-                victory ?
-                    "All five levels completed! Final score: " + score + ". Best combo: x" + bestCombo + "." :
-                    "Your energy ran out. Score: " + score + ". Try another strategy.";
-
-            document.getElementById("nextButton").textContent =
-                victory ? "PLAY AGAIN" : "NEXT LEVEL";
-            document.getElementById("nextButton").onclick =
-                victory ? startGame : nextLevel;
-
+                win ? "MASTER SUBSTATION RESTORED!" : "POWER FAILURE";
+            document.getElementById("resultText").textContent = win ?
+                "All five missions complete! Score: " + score + " | Best combo: x" + bestCombo :
+                "Your energy has been depleted. Final score: " + score;
+            const b = document.getElementById("nextButton");
+            b.textContent = win ? "PLAY AGAIN" : "RETRY";
+            b.onclick = win ? startGame : restartLevel;
             if (score > highScore) {
-                highScore = score;
-                localStorage.setItem("pantographHighScore", highScore);
+                highScore = score; localStorage.setItem("pantographHighScore", score);
             }
-            updateHUD();
         }
-
         function completeLevel() {
             if (levelCompleting || state !== "playing") return;
-            levelCompleting = true;
-            state = "transition";
-            const time = Math.round(missionTime);
-            const bonus = Math.max(0, 500 - time * 5) + fastConnections * 50;
+            levelCompleting = true; state = "transition";
+            const bonus = Math.max(0, 500 - Math.floor(missionTime) * 5) + fastConnections * 50;
             score += bonus;
-            updateHUD();
-
             if (!achievements.includes("level" + level)) {
                 achievements.push("level" + level);
                 localStorage.setItem("pantographAchievements", JSON.stringify(achievements));
             }
-
             setTimeout(() => {
-                if (level >= 5) {
+                if (level === 5) {
                     endGame(true);
                 } else {
+                    state = "result";
                     document.getElementById("resultTitle").textContent = "LEVEL " + level + " COMPLETE!";
                     document.getElementById("resultText").textContent =
-                        missions[level - 1].name + " completed in " + time + " seconds. Bonus: " + bonus +
-                        " points. Connections: " + connections + ".";
-                    document.getElementById("nextButton").textContent = "NEXT LEVEL";
-                    document.getElementById("nextButton").onclick = nextLevel;
+                        missions[level - 1].name + " completed! Time: " + Math.floor(missionTime) +
+                        " seconds. Bonus: " + bonus + " points.";
+                    const b = document.getElementById("nextButton");
+                    b.textContent = "NEXT LEVEL"; b.onclick = nextLevel;
                     document.getElementById("result").classList.remove("hidden");
-                    state = "result";
                 }
-            }, 650);
+            }, 600);
         }
 
         function checkMission() {
-            const mission = missions[level - 1];
-            if (connections >= mission.target && collected >= mission.cells) {
-                completeLevel();
-            }
-        }
-
-        let audioContext = null;
-        let masterGain = null;
-
-        function initAudio() {
-            if (!soundOn) return;
-            try {
-                if (!audioContext) {
-                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                    masterGain = audioContext.createGain();
-                    masterGain.gain.value = .2;
-                    masterGain.connect(audioContext.destination);
-                }
-                if (audioContext.state === "suspended") audioContext.resume();
-            } catch (e) { }
-        }
-
-        function tone(freq, duration, type = "sine", volume = .15) {
-            if (!soundOn) return;
-            initAudio();
-            if (!audioContext) return;
-            try {
-                const osc = audioContext.createOscillator();
-                const gain = audioContext.createGain();
-                osc.type = type;
-                osc.frequency.setValueAtTime(freq, audioContext.currentTime);
-                gain.gain.setValueAtTime(volume, audioContext.currentTime);
-                gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + duration);
-                osc.connect(gain);
-                gain.connect(masterGain);
-                osc.start();
-                osc.stop(audioContext.currentTime + duration);
-            } catch (e) { }
-        }
-
-        function toggleSound() {
-            soundOn = !soundOn;
-            if (masterGain) masterGain.gain.value = soundOn ? .2 : 0;
-            showToast(soundOn ? "SOUND ENABLED" : "SOUND MUTED");
-        }
-
-        function burst(x, y, color, count = 16) {
-            for (let i = 0; i < count; i++) {
-                const a = rand(0, Math.PI * 2);
-                const speed = rand(35, 170);
-                particles.push({
-                    x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-                    life: rand(.35, .9), max: .9, size: rand(2, 5), color
-                });
+            const m = missions[level - 1];
+            if (connections >= m.links && collected >= m.cells) {
+                if (level === 5 && cores.length && cores[0].hp > 0) {
+                    toast("NETWORK READY! DEFEAT THE MASTER CORE!");
+                } else completeLevel();
             }
         }
 
@@ -639,369 +474,214 @@
             if (level === 1 && !tutorialDismissed && tutorialStep < 5) {
                 tutorialStep++;
                 if (tutorialStep >= 5) tutorialDismissed = true;
-                showTutorial();
-                return;
+                tutorial(); return;
             }
-
-            let nearest = null;
-            let best = Infinity;
-
+            let nearest = null, best = Infinity;
             for (const t of terminals) {
                 if (t.connected) continue;
-                const d = distance(player, t);
+                const d = dist(player, t);
                 if (d < best && d < 65) { best = d; nearest = t; }
             }
-            if (!nearest) {
-                showToast("MOVE CLOSER TO A TERMINAL");
-                return;
-            }
-
-            const partner = terminals.find(t =>
-                t.pair === nearest.pair && t !== nearest && !t.connected
-            );
+            if (!nearest) { toast("MOVE CLOSER TO A TERMINAL"); return }
+            const partner = terminals.find(t => t.pair === nearest.pair && t !== nearest && !t.connected);
             if (!partner) return;
-
-            nearest.connected = true;
-            partner.connected = true;
+            nearest.connected = partner.connected = true;
             connections++;
-            totalConnections++;
-
-            if (comboTimer > 0) {
-                combo = Math.min(combo + 1, 5);
-            } else {
-                combo = 1;
-            }
-            comboTimer = 3;
-            bestCombo = Math.max(bestCombo, combo);
-
+            combo = comboTimer > 0 ? Math.min(5, combo + 1) : 1;
+            comboTimer = 3; bestCombo = Math.max(bestCombo, combo);
             if (missionTime < 15) fastConnections++;
-
-            const bonus = Math.round(150 * combo);
-            score += bonus;
-            bridges.push({ a: nearest, b: partner, life: 1 });
+            const points = 150 * combo; score += points;
+            bridges.push({ a: nearest, b: partner });
             pulses.push({ a: nearest, b: partner, p: 0 });
-
-            burst(nearest.x, nearest.y, "#4ceaff", 22);
-            burst(partner.x, partner.y, "#ffad55", 22);
-            tone(520, .2, "triangle");
-            showToast("CONNECTION STABLE! +" + bonus);
-            updateHUD();
-            checkMission();
+            burst(nearest.x, nearest.y, "#4ceaff", 20);
+            burst(partner.x, partner.y, "#ffad55", 20);
+            tone(540, .2, "triangle"); toast("CONNECTION STABLE! +" + points);
+            hud(); checkMission();
         }
 
-        const keys = {};
         window.addEventListener("keydown", e => {
-            const key = e.key.toLowerCase();
-            keys[key] = true;
-
-            if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
-                e.preventDefault();
-            }
-
-            if (key === "escape") {
-                if (state === "playing") pauseGame();
-                else if (state === "paused") resumeGame();
-            }
-            if (key === " " && !e.repeat) connect();
-            if (key === "r" && !e.repeat) restartLevel();
-            if (key === "m" && !e.repeat) toggleSound();
-            if (key === "+" || key === "=") zoom = clamp(zoom + .1, .7, 1.5);
-            if (key === "-") zoom = clamp(zoom - .1, .7, 1.5);
+            const k = e.key.toLowerCase();
+            keys[k] = true;
+            if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+            if (k === "escape") { if (state === "playing") pauseGame(); else if (state === "paused") resumeGame() }
+            if (k === " " && !e.repeat) connect();
+            if (k === "r" && !e.repeat) restartLevel();
+            if (k === "m" && !e.repeat) toggleSound();
+            if (k === "+" || k === "=") zoom = clamp(zoom + .1, .7, 1.5);
+            if (k === "-") zoom = clamp(zoom - .1, .7, 1.5);
         });
         window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
 
         canvas.addEventListener("pointerdown", e => {
             if (state !== "playing") return;
-            const rect = canvas.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
+            const r = canvas.getBoundingClientRect();
+            const x = e.clientX - r.left, y = e.clientY - r.top;
             let nearest = null, best = Infinity;
             for (const t of terminals) {
                 if (t.connected) continue;
                 const d = Math.hypot(t.x - x, t.y - y);
-                if (d < best) { best = d; nearest = t; }
+                if (d < best) { best = d; nearest = t }
             }
-            if (nearest && best < 35) {
-                player.x = nearest.x;
-                player.y = nearest.y;
-                connect();
-            } else {
-                player.x = x;
-                player.y = y;
-            }
+            if (nearest && best < 35) { player.x = nearest.x; player.y = nearest.y; connect() }
+            else { player.x = x; player.y = y }
         });
-
         canvas.addEventListener("wheel", e => {
-            e.preventDefault();
-            zoom = clamp(zoom + (e.deltaY < 0 ? .08 : -.08), .7, 1.5);
+            e.preventDefault(); zoom = clamp(zoom + (e.deltaY < 0 ? .08 : -.08), .7, 1.5);
         }, { passive: false });
 
         function update(dt) {
             if (state !== "playing") return;
-
-            elapsed += dt;
-            missionTime = (performance.now() - missionStartTime) / 1000;
-
-            if (comboTimer > 0) {
-                comboTimer -= dt;
-                if (comboTimer <= 0) {
-                    combo = 1;
-                    updateHUD();
-                }
-            }
-
-            const settings = difficultySettings[difficulty];
-            energy -= dt * (.48 + level * .10) * settings.drain;
+            elapsed += dt; missionTime = (performance.now() - startTime) / 1000;
+            if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) { combo = 1; hud() } }
+            energy -= dt * (.48 + level * .1) * settings[difficulty].drain;
 
             let dx = 0, dy = 0;
-            if (keys["arrowleft"] || keys["a"]) dx--;
-            if (keys["arrowright"] || keys["d"]) dx++;
-            if (keys["arrowup"] || keys["w"]) dy--;
-            if (keys["arrowdown"] || keys["s"]) dy++;
-
-            const length = Math.hypot(dx, dy) || 1;
-            player.x += dx / length * player.speed * dt;
-            player.y += dy / length * player.speed * dt;
-            player.x = clamp(player.x, 15, W - 15);
-            player.y = clamp(player.y, 15, H - 15);
+            if (keys.a || keys.arrowleft) dx--;
+            if (keys.d || keys.arrowright) dx++;
+            if (keys.w || keys.arrowup) dy--;
+            if (keys.s || keys.arrowdown) dy++;
+            const n = Math.hypot(dx, dy) || 1;
+            player.x = clamp(player.x + dx / n * player.speed * dt, 15, W - 15);
+            player.y = clamp(player.y + dy / n * player.speed * dt, 15, H - 15);
 
             for (const h of hazards) {
                 h.phase += dt * h.speed;
-                h.x = h.baseX + Math.sin(h.phase) * 65;
-                h.y = h.baseY + Math.cos(h.phase * .8) * 45;
-
-                if (distance(player, h) < player.r + h.r) {
-                    energy -= dt * 25;
-                    shake = 7;
-                    if (Math.random() < .08) tone(100, .1, "sawtooth", .07);
-                }
+                h.x = h.bx + Math.sin(h.phase) * 65;
+                h.y = h.by + Math.cos(h.phase * .8) * 45;
+                if (dist(player, h) < player.r + h.r) { energy -= dt * 25; shake = 7 }
             }
-
             for (const b of barriers) {
-                if (b.moving) b.x += Math.sin(elapsed * 1.5 + b.phase) * dt * 35;
-                b.active = Math.sin(elapsed * 1.4 + b.phase) > -.25;
-
-                if (b.active && player.x > b.x - 12 && player.x < b.x + b.width + 12 &&
+                b.phase += dt;
+                if (b.moving) b.x += Math.sin(b.phase * 1.5) * dt * 35;
+                const active = Math.sin(b.phase * 1.4) > -.25;
+                if (active && player.x > b.x - 12 && player.x < b.x + b.width + 12 &&
                     player.y > b.y - 12 && player.y < b.y + b.height + 12) {
-                    energy -= dt * 22;
-                    shake = 6;
+                    energy -= dt * 22; shake = 6;
                 }
             }
-
             for (const c of cells) {
-                if (!c.taken && distance(player, c) < player.r + c.r + 4) {
-                    c.taken = true;
-                    collected++;
-                    energy = clamp(energy + 20, 0, 100);
-                    score += 100;
-                    burst(c.x, c.y, "#63ff9c", 22);
-                    tone(760, .25, "sine");
-                    showToast("ENERGY CELL COLLECTED! +100");
-                    updateHUD();
-                    checkMission();
+                if (!c.taken && dist(player, c) < player.r + c.r + 4) {
+                    c.taken = true; collected++; energy = clamp(energy + 20, 0, 100);
+                    score += 100; burst(c.x, c.y, "#62ff9a", 20);
+                    tone(760, .2); toast("ENERGY CELL +100"); hud(); checkMission();
                 }
             }
 
+            // Boss core movement and collision.
+            for (const core of cores) {
+                core.phase += dt;
+                core.x = W / 2 + Math.sin(core.phase * .7) * W * .22;
+                core.y = H * .48 + Math.cos(core.phase) * H * .2;
+                if (dist(player, core) < player.r + core.r) {
+                    energy -= dt * 18; shake = 8;
+                }
+            }
             for (const p of particles) {
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                p.vx *= .98;
-                p.vy *= .98;
-                p.life -= dt;
+                p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .98; p.vy *= .98; p.life -= dt;
             }
             particles = particles.filter(p => p.life > 0);
-
             for (const p of pulses) p.p += dt * .65;
             pulses = pulses.filter(p => p.p < 1);
-
             for (const a of ambient) {
-                a.y -= a.speed * dt;
-                a.x += Math.sin(elapsed + a.phase) * dt * 5;
-                if (a.y < 0) { a.y = H; a.x = rand(0, W); }
+                a.y -= a.speed * dt; a.x += Math.sin(elapsed + a.phase) * dt * 5;
+                if (a.y < 0) { a.y = H; a.x = rand(0, W) }
             }
-
-            for (const b of bridges) b.life = Math.max(0, b.life - dt * .12);
-
             if (shake > 0) shake = Math.max(0, shake - dt * 20);
-            if (toastTimer > 0) {
-                toastTimer -= dt;
-                if (toastTimer <= 0) document.getElementById("toast").style.display = "none";
-            }
-
-            energy = clamp(energy, 0, 100);
-            updateHUD();
-
-            if (energy <= 0) {
-                endGame(false);
-            }
+            if (toastTime > 0) { toastTime -= dt; if (toastTime <= 0) document.getElementById("toast").style.display = "none" }
+            energy = clamp(energy, 0, 100); hud();
+            if (energy <= 0) endGame(false);
         }
 
-        function drawBackground() {
-            ctx.fillStyle = "#071522";
-            ctx.fillRect(0, 0, W, H);
-
-            ctx.strokeStyle = "#123047";
-            ctx.lineWidth = 1;
-            for (let x = 0; x < W; x += 40) {
-                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-            }
-            for (let y = 0; y < H; y += 40) {
-                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-            }
-
+        function background() {
+            ctx.fillStyle = "#071522"; ctx.fillRect(0, 0, W, H);
+            ctx.strokeStyle = "#123047"; ctx.lineWidth = 1;
+            for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke() }
+            for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke() }
             for (const a of ambient) {
-                ctx.globalAlpha = .2 + Math.sin(elapsed * 2 + a.phase) * .1;
-                ctx.fillStyle = "#56cfff";
-                ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = .18 + Math.sin(elapsed * 2 + a.phase) * .1;
+                ctx.fillStyle = "#56cfff"; ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 7); ctx.fill();
             }
             ctx.globalAlpha = 1;
         }
-
-        function drawTerminals() {
-            for (const t of terminals) {
-                ctx.save();
-                ctx.shadowBlur = t.connected ? 22 : 12;
-                ctx.shadowColor = t.polarity === "+" ? "#34dfff" : "#ff9b49";
-                ctx.fillStyle = t.connected ? "#73ffb1" : t.polarity === "+" ? "#1bcfff" : "#ff9b49";
-                ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2); ctx.fill();
-                ctx.shadowBlur = 0;
-                ctx.fillStyle = "#071522";
-                ctx.font = "bold 15px Arial";
-                ctx.textAlign = "center"; ctx.textBaseline = "middle";
-                ctx.fillText(t.polarity, t.x, t.y + 1);
-                ctx.restore();
-            }
-        }
-
-        function drawBridges() {
-            for (const b of bridges) {
-                ctx.save();
-                ctx.globalAlpha = .3 + b.life * .7;
-                ctx.strokeStyle = "#51eaff";
-                ctx.lineWidth = 4;
-                ctx.shadowBlur = 15;
-                ctx.shadowColor = "#38dfff";
-                ctx.beginPath();
-                ctx.moveTo(b.a.x, b.a.y);
-                ctx.lineTo(b.b.x, b.b.y);
-                ctx.stroke();
-                ctx.restore();
-            }
-
-            for (const p of pulses) {
-                const x = p.a.x + (p.b.x - p.a.x) * p.p;
-                const y = p.a.y + (p.b.y - p.a.y) * p.p;
-                ctx.fillStyle = "#ffffff";
-                ctx.shadowBlur = 16; ctx.shadowColor = "#fff";
-                ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
-                ctx.shadowBlur = 0;
-            }
-        }
-
-        function drawCells() {
-            for (const c of cells) {
-                if (c.taken) continue;
-                ctx.save();
-                ctx.translate(c.x, c.y);
-                ctx.rotate(elapsed * 1.5);
-                ctx.shadowBlur = 18; ctx.shadowColor = "#4dff91";
-                ctx.fillStyle = "#51ff9c";
-                ctx.fillRect(-8, -8, 16, 16);
-                ctx.restore();
-            }
-        }
-
-        function drawHazards() {
-            for (const h of hazards) {
-                ctx.save();
-                ctx.shadowBlur = 22; ctx.shadowColor = "#ff4b5c";
-                ctx.fillStyle = "#ff435d";
-                ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = "#ffd3d7"; ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(h.x - 8, h.y - 8); ctx.lineTo(h.x + 8, h.y + 8);
-                ctx.moveTo(h.x + 8, h.y - 8); ctx.lineTo(h.x - 8, h.y + 8);
-                ctx.stroke();
-                ctx.restore();
-            }
-
-            for (const b of barriers) {
-                if (!b.active) continue;
-                ctx.save();
-                ctx.shadowBlur = 18; ctx.shadowColor = "#ff3e68";
-                ctx.fillStyle = "#e84c73";
-                ctx.fillRect(b.x, b.y, b.width, b.height);
-                ctx.restore();
-            }
-        }
-
-        function drawPlayer() {
-            ctx.save();
-            ctx.shadowBlur = 25;
-            ctx.shadowColor = "#4deaff";
-            ctx.fillStyle = "#e8fcff";
-            ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2); ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = "#00a9d8";
-            ctx.beginPath(); ctx.arc(player.x, player.y, 6, 0, Math.PI * 2); ctx.fill();
-            ctx.restore();
-        }
-
-        function drawMission() {
-            const mission = missions[level - 1];
-            ctx.fillStyle = "#b7d8e8";
-            ctx.font = "bold 13px Arial";
-            ctx.textAlign = "left";
-            ctx.fillText(mission.name, 18, 25);
-            ctx.font = "12px Arial";
-            ctx.fillStyle = "#78a9c1";
-            ctx.fillText("LINKS: " + connections + "/" + mission.target +
-                "   CELLS: " + collected + "/" + mission.cells, 18, 44);
-        }
-
-        function drawEnergyBar() {
-            const x = 18, y = 57, w = 150, h = 8;
-            ctx.fillStyle = "#18374b"; ctx.fillRect(x, y, w, h);
-            ctx.fillStyle = energy > 35 ? "#4bdfa0" : "#ff566d";
-            ctx.fillRect(x, y, w * energy / 100, h);
-        }
-
         function draw() {
             ctx.save();
-            if (shake > 0) {
-                ctx.translate(rand(-shake, shake), rand(-shake, shake));
+            if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+            background();
+            ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
+
+            for (const b of bridges) {
+                ctx.strokeStyle = "#42eaff"; ctx.lineWidth = 4; ctx.shadowBlur = 15; ctx.shadowColor = "#38dfff";
+                ctx.beginPath(); ctx.moveTo(b.a.x, b.a.y); ctx.lineTo(b.b.x, b.b.y); ctx.stroke(); ctx.shadowBlur = 0;
             }
-
-            drawBackground();
-
-            ctx.save();
-            ctx.translate(W / 2, H / 2);
-            ctx.scale(zoom, zoom);
-            ctx.translate(-W / 2, -H / 2);
-
-            drawBridges();
-            drawCells();
-            drawTerminals();
-            drawHazards();
-            drawPlayer();
-
+            for (const p of pulses) {
+                const x = p.a.x + (p.b.x - p.a.x) * p.p, y = p.a.y + (p.b.y - p.a.y) * p.p;
+                ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill();
+            }
+            for (const c of cells) {
+                if (c.taken) continue;
+                ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(elapsed * 1.5);
+                ctx.shadowBlur = 18; ctx.shadowColor = "#4dff91"; ctx.fillStyle = "#51ff9c";
+                ctx.fillRect(-8, -8, 16, 16); ctx.restore();
+            }
+            for (const t of terminals) {
+                ctx.save(); ctx.shadowBlur = 18;
+                ctx.shadowColor = t.polarity === "+" ? "#34dfff" : "#ff9b49";
+                ctx.fillStyle = t.connected ? "#73ffb1" : t.polarity === "+" ? "#1bcfff" : "#ff9b49";
+                ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 7); ctx.fill();
+                ctx.shadowBlur = 0; ctx.fillStyle = "#071522"; ctx.font = "bold 15px Arial";
+                ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t.polarity, t.x, t.y);
+                ctx.restore();
+            }
+            for (const h of hazards) {
+                ctx.save(); ctx.shadowBlur = 20; ctx.shadowColor = "#ff435d"; ctx.fillStyle = "#ff435d";
+                ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, 7); ctx.fill();
+                ctx.strokeStyle = "white"; ctx.beginPath(); ctx.moveTo(h.x - 7, h.y - 7); ctx.lineTo(h.x + 7, h.y + 7); ctx.stroke();
+                ctx.restore();
+            }
+            for (const b of barriers) {
+                if (Math.sin(b.phase * 1.4) <= -.25) continue;
+                ctx.fillStyle = "#e84c73"; ctx.shadowBlur = 15; ctx.shadowColor = "#ff3e68";
+                ctx.fillRect(b.x, b.y, b.width, b.height); ctx.shadowBlur = 0;
+            }
+            for (const core of cores) {
+                ctx.save(); ctx.shadowBlur = 28; ctx.shadowColor = "#ff3cc9";
+                ctx.fillStyle = "#b72cba"; ctx.beginPath(); ctx.arc(core.x, core.y, core.r, 0, 7); ctx.fill();
+                ctx.strokeStyle = "#ffe4ff"; ctx.lineWidth = 3; ctx.stroke();
+                ctx.shadowBlur = 0; ctx.fillStyle = "white"; ctx.font = "bold 12px Arial";
+                ctx.textAlign = "center"; ctx.fillText("CORE", core.x, core.y + 4);
+                ctx.restore();
+                ctx.fillStyle = "#442044"; ctx.fillRect(core.x - 35, core.y - 42, 70, 6);
+                ctx.fillStyle = "#ff55d7"; ctx.fillRect(core.x - 35, core.y - 42, 70 * (core.hp / core.maxHp), 6);
+            }
+            for (const p of particles) {
+                ctx.globalAlpha = clamp(p.life / .9, 0, 1);
+                ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 7); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.save(); ctx.shadowBlur = 25; ctx.shadowColor = "#4deaff";
+            ctx.fillStyle = "#e8fcff"; ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, 7); ctx.fill();
+            ctx.fillStyle = "#00a9d8"; ctx.beginPath(); ctx.arc(player.x, player.y, 6, 0, 7); ctx.fill(); ctx.restore();
             ctx.restore();
-            drawMission();
-            drawEnergyBar();
 
+            const m = missions[level - 1];
+            ctx.fillStyle = "#b7d8e8"; ctx.font = "bold 13px Arial"; ctx.textAlign = "left";
+            ctx.fillText(m.name, 18, 22);
+            ctx.font = "12px Arial"; ctx.fillStyle = "#78a9c1";
+            ctx.fillText("LINKS: " + connections + "/" + m.links + "  CELLS: " + collected + "/" + m.cells, 18, 42);
+            ctx.fillStyle = "#18374b"; ctx.fillRect(18, 52, 150, 8);
+            ctx.fillStyle = energy > 35 ? "#4bdfa0" : "#ff566d";
+            ctx.fillRect(18, 52, 150 * energy / 100, 8);
+            if (level === 5 && cores.length) {
+                ctx.fillStyle = "#ff91e9"; ctx.font = "bold 13px Arial";
+                ctx.fillText("MASTER CORE: " + cores[0].hp + "/" + cores[0].maxHp, 18, 80);
+            }
             ctx.restore();
         }
-
-        function loop(timestamp) {
-            const dt = Math.min((timestamp - lastTime) / 1000 || 0, .04);
-            lastTime = timestamp;
-            update(dt);
-            draw();
-            requestAnimationFrame(loop);
+        function loop(t) {
+            const dt = Math.min((t - lastTime) / 1000 || 0, .04);
+            lastTime = t; update(dt); draw(); requestAnimationFrame(loop);
         }
-
-        document.getElementById("savedScore").textContent = "PERSONAL BEST: " + highScore;
-
+        document.getElementById("record").textContent = "PERSONAL BEST: " + highScore;
         requestAnimationFrame(loop);
     </script>
 </body>
