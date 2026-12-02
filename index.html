@@ -30,143 +30,233 @@
 <body>
     <canvas id="game"></canvas>
     <script>
-        const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
-        let W, H, level = 1, state = "menu", blocks = [], bridges = [], surges = [], barriers = [], walls = [], effects = [], cells = [];
-        let selected = null, dragging = false, energy = 100, score = 0, time = 0;
-        let scale = 1, targetScale = 1, warning = 0, audio = null, lastAlarm = 0;
-        let combo = 0, multiplier = 1, comboMessage = "", comboTimer = 0;
-        let collected = 0, connections = 0, missionDone = false, missionMessage = "";
-        let soundOn = true, pausedFrom = "playing", pauseSelection = 0;
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+
+        let W, H, level = 1, state = "menu";
+        let blocks = [], bridges = [], surges = [], barriers = [], walls = [], cells = [], effects = [];
+        let selected = null, dragging = false;
+        let energy = 100, score = 0, time = 0;
+        let difficulty = "Normal", difficultyIndex = 1;
+        let soundOn = true, audio = null;
+        let combo = 0, multiplier = 1;
+        let collected = 0, connections = 0;
+        let missionDone = false, missionMessage = "";
+        let targetScale = 1, scale = 1;
+        let lastAlarm = 0, warning = 0;
+
         const blue = "#36baff", red = "#ff5275", green = "#35ffc0", gold = "#ffc45a";
         const goals = [2, 3, 4, 4, 5];
         const names = ["Training Relay", "Surge Corridor", "Dual Conduit", "Voltage Maze", "Master Substation"];
+        const difficultySettings = [
+            { name: "Easy", energy: 130, hazard: .65, drain: .009, bonus: 1 },
+            { name: "Normal", energy: 100, hazard: 1, drain: .015, bonus: 1.5 },
+            { name: "Hard", energy: 85, hazard: 1.5, drain: .023, bonus: 2 }
+        ];
         const missions = [
-            { title: "First Connection", desc: "Connect 2 polarity pairs", target: 2, type: "connect" },
+            { title: "First Connection", desc: "Connect 2 pairs", target: 2, type: "connect" },
             { title: "Energy Collector", desc: "Collect 2 power cells", target: 2, type: "collect" },
-            { title: "Dual Network", desc: "Connect 4 polarity pairs", target: 4, type: "connect" },
+            { title: "Dual Network", desc: "Connect 4 pairs", target: 4, type: "connect" },
             { title: "Power Reserve", desc: "Collect 3 power cells", target: 3, type: "collect" },
-            { title: "Master Restoration", desc: "Connect 5 polarity pairs", target: 5, type: "connect" }
+            { title: "Master Restoration", desc: "Connect 5 pairs", target: 5, type: "connect" }
         ];
 
-        function resize() { canvas.width = W = innerWidth; canvas.height = H = innerHeight }
-        addEventListener("resize", resize); resize();
+        function resize() {
+            canvas.width = W = innerWidth;
+            canvas.height = H = innerHeight;
+        }
+        addEventListener("resize", resize);
+        resize();
 
         function initAudio() {
             if (!soundOn) return;
             if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
             if (audio.state === "suspended") audio.resume();
         }
-        function tone(freq, duration, type = "sine", volume = .08, slide = 0) {
+        function tone(freq, duration, type = "sine", volume = .07, slide = 0) {
             if (!soundOn || !audio) return;
-            const osc = audio.createOscillator(), gain = audio.createGain();
-            osc.type = type; osc.frequency.setValueAtTime(freq, audio.currentTime);
-            if (slide) osc.frequency.linearRampToValueAtTime(slide, audio.currentTime + duration);
-            gain.gain.setValueAtTime(volume, audio.currentTime);
-            gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + duration);
-            osc.connect(gain); gain.connect(audio.destination);
-            osc.start(); osc.stop(audio.currentTime + duration);
+            let o = audio.createOscillator(), g = audio.createGain();
+            o.type = type;
+            o.frequency.setValueAtTime(freq, audio.currentTime);
+            if (slide) o.frequency.linearRampToValueAtTime(slide, audio.currentTime + duration);
+            g.gain.setValueAtTime(volume, audio.currentTime);
+            g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + duration);
+            o.connect(g); g.connect(audio.destination);
+            o.start(); o.stop(audio.currentTime + duration);
         }
+        function clickSound() { tone(600, .07, "sine", .04, 400) }
         function connectSound() { tone(440, .12); setTimeout(() => tone(880, .2, "triangle"), 100) }
-        function shockSound() { tone(120, .25, "sawtooth", .12, 45) }
-        function warningSound() { tone(520, .16, "square", .035, 390) }
-        function cellSound() { tone(660, .12, "sine", .09, 950); setTimeout(() => tone(1100, .2, "triangle", .06), 90) }
-        function winSound() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .3), i * 150)) }
-        function loseSound() { tone(300, .35, "triangle", .09, 180); setTimeout(() => tone(180, .5, "triangle", .08, 80), 250) }
-        function clickSound() { tone(650, .07, "sine", .04, 450) }
-        function comboSound() { tone(700 + combo * 100, .16, "triangle", .09, 1100 + combo * 100) }
-        function addCombo() {
-            combo++; multiplier = Math.min(5, 1 + Math.floor(combo / 2));
-            comboTimer = 100; comboMessage = combo >= 5 ? "SUPER COMBO!" : "COMBO x" + combo;
-            comboSound();
-            if (combo === 5) { score += 500; effects.push({ x: W * .68, y: H * .18, life: 25, color: gold }) }
+        function shockSound() { tone(120, .25, "sawtooth", .1, 45) }
+        function cellSound() { tone(660, .12, "sine", .08, 950) }
+        function winSound() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .25), i * 140)) }
+        function loseSound() { tone(300, .3, "triangle", .08, 100) }
+        function warningSound() { tone(500, .15, "square", .035, 350) }
+
+        function text(t, x, y, s = 16, c = "#eaf8ff", a = "left") {
+            ctx.fillStyle = c;
+            ctx.font = "bold " + s + "px Arial";
+            ctx.textAlign = a;
+            ctx.fillText(t, x, y);
         }
-        function updateMission() {
-            let m = missions[level - 1], value = m.type === "connect" ? connections : collected;
-            if (!missionDone && value >= m.target) {
-                missionDone = true; score += 500; missionMessage = "MISSION COMPLETED! +500";
-                effects.push({ x: W * .68, y: H * .24, life: 25, color: green }); winSound();
+        function panel(x, y, w, h) {
+            ctx.fillStyle = "#0a1b2d";
+            ctx.fillRect(x, y, w, h);
+            ctx.strokeStyle = "#265675";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, w, h);
+        }
+        function button(t, x, y, w, h) {
+            panel(x, y, w, h);
+            text(t, x + w / 2, y + h / 2 + 6, 17, "white", "center");
+        }
+        function grid() {
+            ctx.strokeStyle = "#10283d";
+            for (let x = 0; x < W; x += 40) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
             }
-        }
-        function spawnCells() {
-            cells = [];
-            for (let i = 0; i < level + 2; i++) {
-                cells.push({ x: W * (.48 + (i % 3) * .17), y: H * (.34 + Math.floor(i / 3) * .19), value: 15 + (i % 3) * 10, phase: Math.random() * 6, active: true });
+            for (let y = 0; y < H; y += 40) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
             }
         }
         function start() {
-            state = "playing"; blocks = []; bridges = []; surges = []; barriers = []; walls = []; effects = [];
-            energy = 100; time = 0; scale = 1; targetScale = 1; lastAlarm = 0;
-            combo = 0; multiplier = 1; comboTimer = 0; comboMessage = "";
-            collected = 0; connections = 0; missionDone = false; missionMessage = "";
+            state = "playing";
+            blocks = []; bridges = []; surges = []; barriers = []; walls = []; cells = []; effects = [];
+            selected = null; dragging = false;
+            let settings = difficultySettings[difficultyIndex];
+            energy = settings.energy;
+            time = 0; combo = 0; multiplier = 1;
+            collected = 0; connections = 0;
+            missionDone = false; missionMessage = "";
+            scale = 1; targetScale = 1; lastAlarm = 0;
+
             for (let i = 0; i < goals[level - 1]; i++) {
                 let y = H * (.36 + i * .28 / goals[level - 1]);
                 blocks.push({ x: W * .15, y, p: "blue", health: 100 });
                 blocks.push({ x: W * .40, y, p: "red", health: 100 });
             }
-            if (level >= 2) for (let i = 0; i < level + 1; i++)
-                surges.push({ x: W * (.47 + i * .045), y: H * (.37 + (i % 3) * .15), r: 15 + level, v: 1.4 + level * .6 });
-            if (level >= 3) {
-                barriers.push({ x: W * .69, y: H * .33, w: 13, h: H * .36, v: 1.5 + level * .3 });
-                barriers.push({ x: W * .83, y: H * .48, w: 13, h: H * .26, v: -1.3 - level * .2 });
+
+            if (level >= 2) {
+                for (let i = 0; i < level + 1; i++) {
+                    surges.push({
+                        x: W * (.48 + i * .045),
+                        y: H * (.37 + (i % 3) * .15),
+                        r: 15 + level,
+                        v: (1.4 + level * .6) * settings.hazard
+                    });
+                }
             }
-            if (level >= 4) walls = [
-                { x: W * .53, y: H * .31, w: W * .07, h: H * .18 },
-                { x: W * .65, y: H * .53, w: W * .07, h: H * .18 },
-                { x: W * .79, y: H * .31, w: W * .06, h: H * .18 }
-            ];
-            if (level === 5) for (let i = 0; i < 3; i++)
-                surges.push({ x: W * (.55 + i * .10), y: H * .68, r: 18, v: 2.5 + i });
-            spawnCells();
+            if (level >= 3) {
+                barriers.push({ x: W * .69, y: H * .33, w: 13, h: H * .36, v: 1.5 * settings.hazard });
+                barriers.push({ x: W * .83, y: H * .48, w: 13, h: H * .26, v: -1.3 * settings.hazard });
+            }
+            if (level >= 4) {
+                walls = [
+                    { x: W * .53, y: H * .31, w: W * .07, h: H * .18 },
+                    { x: W * .65, y: H * .53, w: W * .07, h: H * .18 },
+                    { x: W * .79, y: H * .31, w: W * .06, h: H * .18 }
+                ];
+            }
+            if (level === 5) {
+                for (let i = 0; i < 3; i++) {
+                    surges.push({ x: W * (.55 + i * .10), y: H * .68, r: 18, v: (2.5 + i) * settings.hazard });
+                }
+            }
+            for (let i = 0; i < level + 2; i++) {
+                cells.push({
+                    x: W * (.48 + (i % 3) * .17),
+                    y: H * (.34 + Math.floor(i / 3) * .19),
+                    value: 15 + (i % 3) * 10,
+                    phase: Math.random() * 6,
+                    active: true
+                });
+            }
         }
-        function text(t, x, y, s = 16, c = "#eaf8ff", a = "left") {
-            ctx.fillStyle = c; ctx.font = "bold " + s + "px Arial"; ctx.textAlign = a; ctx.fillText(t, x, y);
+        function updateMission() {
+            let m = missions[level - 1];
+            let value = m.type === "connect" ? connections : collected;
+            if (!missionDone && value >= m.target) {
+                missionDone = true;
+                score += 500;
+                missionMessage = "MISSION COMPLETED! +500";
+                effects.push({ x: W * .68, y: H * .23, life: 30, color: green });
+                winSound();
+            }
         }
-        function panel(x, y, w, h) {
-            ctx.fillStyle = "#0a1b2d"; ctx.fillRect(x, y, w, h);
-            ctx.strokeStyle = "#265675"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+        function addCombo() {
+            combo++;
+            multiplier = Math.min(5, 1 + Math.floor(combo / 2));
+            tone(700 + combo * 80, .15, "triangle");
         }
-        function button(t, x, y, w, h) { panel(x, y, w, h); text(t, x + w / 2, y + h / 2 + 6, 17, "white", "center") }
-        function grid() {
-            ctx.strokeStyle = "#10283d";
-            for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke() }
-            for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke() }
+        function resetCombo() {
+            combo = 0; multiplier = 1;
         }
-        function hud() {
+        function drawHUD() {
             panel(20, 15, W - 40, 88);
             text("G1436 / CONDUIT PANTOGRAPH", 40, 48, 20, blue);
             text("LEVEL " + level + " / 5 • " + names[level - 1], 40, 78, 14);
             text("ENERGY " + Math.round(energy) + "%", W * .58, 48, 15, gold);
             text("SCORE " + score, W * .58, 78, 14, green);
-            ctx.fillStyle = "#23425c"; ctx.fillRect(W * .84, 38, W * .12, 13);
-            ctx.fillStyle = energy > 30 ? green : red; ctx.fillRect(W * .84, 38, W * .12 * energy / 100, 13);
-            panel(W * .77, 65, 155, 31); text("COMBO x" + multiplier, W * .845, 86, 13, gold, "center");
+            ctx.fillStyle = "#23425c";
+            ctx.fillRect(W * .84, 38, W * .12, 13);
+            ctx.fillStyle = energy > 30 ? green : red;
+            ctx.fillRect(W * .84, 38, W * .12 * energy / 100, 13);
+            panel(W * .77, 65, 155, 31);
+            text("COMBO x" + multiplier, W * .845, 86, 13, gold, "center");
         }
-        function blueprint() {
-            panel(25, H * .25, W * .23, H * .53); text("MASTER BLUEPRINT", 45, H * .25 + 30, 16, blue);
+        function drawBlueprint() {
+            panel(25, H * .25, W * .23, H * .53);
+            text("MASTER BLUEPRINT", 45, H * .25 + 30, 16, blue);
             for (let i = 0; i < goals[level - 1]; i++) {
                 let y = H * (.36 + i * .28 / goals[level - 1]);
-                ctx.strokeStyle = i % 2 ? red : blue; ctx.setLineDash([5, 4]);
-                ctx.strokeRect(W * .07, y - 15, W * .13, 30); ctx.setLineDash([]);
+                ctx.strokeStyle = i % 2 ? red : blue;
+                ctx.setLineDash([5, 4]);
+                ctx.strokeRect(W * .07, y - 15, W * .13, 30);
+                ctx.setLineDash([]);
                 text(i % 2 ? "+" : "−", W * .135, y + 7, 22, i % 2 ? red : blue, "center");
             }
         }
-        function wall() {
+        function drawWall() {
             panel(W * .35, H * .25, W * .62, H * .53);
             text(level === 5 ? "MASTER SUBSTATION" : "CONDUIT WALL", W * .38, H * .25 + 30, 16, green);
-            for (let i = 0; i < 5; i++) { ctx.strokeStyle = "#24506c"; ctx.strokeRect(W * .39 + i * .115, H * .37, W * .09, H * .28) }
-            walls.forEach(w => { ctx.fillStyle = "#344b63"; ctx.fillRect(w.x, w.y, w.w, w.h); ctx.strokeStyle = gold; ctx.strokeRect(w.x, w.y, w.w, w.h) });
+            for (let i = 0; i < 5; i++) {
+                ctx.strokeStyle = "#24506c";
+                ctx.strokeRect(W * .39 + i * .115, H * .37, W * .09, H * .28);
+            }
+            walls.forEach(w => {
+                ctx.fillStyle = "#344b63";
+                ctx.fillRect(w.x, w.y, w.w, w.h);
+                ctx.strokeStyle = gold;
+                ctx.strokeRect(w.x, w.y, w.w, w.h);
+            });
             bridges.forEach(b => {
-                ctx.strokeStyle = b.stability > 40 ? green : gold; ctx.lineWidth = 8; ctx.shadowBlur = 15; ctx.shadowColor = ctx.strokeStyle;
-                ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.shadowBlur = 0;
+                ctx.strokeStyle = b.stability > 40 ? green : gold;
+                ctx.lineWidth = 8;
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = ctx.strokeStyle;
+                ctx.beginPath();
+                ctx.moveTo(b.x1, b.y1);
+                ctx.lineTo(b.x2, b.y2);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
             });
         }
         function drawBlocks() {
             blocks.forEach(b => {
-                ctx.save(); ctx.translate(b.x, b.y); ctx.shadowBlur = 20; ctx.shadowColor = b.p === "blue" ? blue : red;
-                ctx.fillStyle = b.p === "blue" ? blue : red; ctx.fillRect(-22, -22, 44, 44); ctx.shadowBlur = 0;
+                ctx.save();
+                ctx.translate(b.x, b.y);
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = b.p === "blue" ? blue : red;
+                ctx.fillStyle = b.p === "blue" ? blue : red;
+                ctx.fillRect(-22, -22, 44, 44);
+                ctx.shadowBlur = 0;
                 text(b.p === "blue" ? "−" : "+", 0, 8, 25, "#06101a", "center");
-                ctx.strokeStyle = selected === b ? "white" : "#b7e9ff"; ctx.lineWidth = selected === b ? 4 : 1; ctx.strokeRect(-22, -22, 44, 44);
-                ctx.fillStyle = "#10283d"; ctx.fillRect(-22, 27, 44, 4); ctx.fillStyle = b.health > 50 ? green : red; ctx.fillRect(-22, 27, 44 * b.health / 100, 4);
+                ctx.strokeStyle = selected === b ? "white" : "#b7e9ff";
+                ctx.lineWidth = selected === b ? 4 : 1;
+                ctx.strokeRect(-22, -22, 44, 44);
+                ctx.fillStyle = "#10283d";
+                ctx.fillRect(-22, 27, 44, 4);
+                ctx.fillStyle = b.health > 50 ? green : red;
+                ctx.fillRect(-22, 27, 44 * b.health / 100, 4);
                 ctx.restore();
             });
         }
@@ -174,60 +264,111 @@
             cells.forEach(c => {
                 if (!c.active) return;
                 let bob = Math.sin(time * .08 + c.phase) * 5;
-                ctx.save(); ctx.translate(c.x, c.y + bob); ctx.rotate(Math.sin(time * .04 + c.phase) * .15);
-                ctx.shadowBlur = 25; ctx.shadowColor = green; ctx.fillStyle = "#123e45";
-                ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(16, 0); ctx.lineTo(0, 18); ctx.lineTo(-16, 0); ctx.closePath(); ctx.fill();
-                ctx.strokeStyle = green; ctx.lineWidth = 3; ctx.stroke(); ctx.shadowBlur = 0; text("⚡", 0, 6, 16, gold, "center");
-                ctx.restore(); text("+" + c.value, c.x, c.y + 30, 12, green, "center");
+                ctx.save();
+                ctx.translate(c.x, c.y + bob);
+                ctx.rotate(Math.sin(time * .04 + c.phase) * .15);
+                ctx.shadowBlur = 24;
+                ctx.shadowColor = green;
+                ctx.fillStyle = "#123e45";
+                ctx.beginPath();
+                ctx.moveTo(0, -18); ctx.lineTo(16, 0);
+                ctx.lineTo(0, 18); ctx.lineTo(-16, 0);
+                ctx.closePath(); ctx.fill();
+                ctx.strokeStyle = green; ctx.lineWidth = 3; ctx.stroke();
+                ctx.shadowBlur = 0;
+                text("⚡", 0, 6, 16, gold, "center");
+                ctx.restore();
+                text("+" + c.value, c.x, c.y + 30, 12, green, "center");
             });
         }
         function drawHazards() {
-            surges.forEach(s => { ctx.fillStyle = gold; ctx.shadowBlur = 24; ctx.shadowColor = red; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; text("⚡", s.x, s.y + 7, 19, "white", "center") });
-            barriers.forEach(b => { ctx.fillStyle = "#ff784d"; ctx.shadowBlur = 20; ctx.shadowColor = red; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.shadowBlur = 0 });
+            surges.forEach(s => {
+                ctx.fillStyle = gold;
+                ctx.shadowBlur = 24; ctx.shadowColor = red;
+                ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+                ctx.shadowBlur = 0;
+                text("⚡", s.x, s.y + 7, 19, "white", "center");
+            });
+            barriers.forEach(b => {
+                ctx.fillStyle = "#ff784d";
+                ctx.shadowBlur = 20; ctx.shadowColor = red;
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+                ctx.shadowBlur = 0;
+            });
         }
         function drawEffects() {
-            effects.forEach(e => { ctx.globalAlpha = Math.max(0, e.life / 25); ctx.strokeStyle = e.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, 35 - e.life, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1 });
-            if (comboTimer > 0 && comboMessage) { ctx.globalAlpha = Math.min(1, comboTimer / 20); text(comboMessage, W * .68, H * .22, 25, gold, "center"); ctx.globalAlpha = 1 }
-            if (missionMessage) text(missionMessage, W * .68, H * .28, 17, green, "center");
+            effects.forEach(e => {
+                ctx.globalAlpha = Math.max(0, e.life / 30);
+                ctx.strokeStyle = e.color;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, 35 - e.life, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            });
+            if (missionMessage) {
+                text(missionMessage, W * .68, H * .23, 17, green, "center");
+            }
         }
         function drawMission() {
-            let m = missions[level - 1], value = m.type === "connect" ? connections : collected;
+            let m = missions[level - 1];
+            let value = m.type === "connect" ? connections : collected;
             panel(W * .35, H * .75, W * .62, 54);
             text("MISSION: " + m.title, W * .38, H * .75 + 21, 14, gold);
             text(m.desc + " (" + Math.min(value, m.target) + "/" + m.target + ")", W * .38, H * .75 + 42, 13, green);
         }
+        function drawMenu() {
+            text("CONDUIT PANTOGRAPH", W / 2, H * .20, 38, blue, "center");
+            text("DIFFICULTY SELECT", W / 2, H * .31, 18, gold, "center");
+            let labels = ["EASY", "NORMAL", "HARD"];
+            for (let i = 0; i < 3; i++) {
+                let x = W / 2 - 225 + i * 155;
+                panel(x, H * .38, 140, 48);
+                text(labels[i], x + 70, H * .38 + 30, 16, difficultyIndex === i ? green : "white", "center");
+                if (difficultyIndex === i) {
+                    ctx.strokeStyle = green; ctx.lineWidth = 3;
+                    ctx.strokeRect(x, H * .38, 140, 48);
+                }
+            }
+            text("Selected: " + difficulty, W / 2, H * .49, 15, green, "center");
+            text("Connect opposite polarity blocks and restore the network.", W / 2, H * .55, 15, "white", "center");
+            button("START MISSION", W / 2 - 100, H * .65, 200, 50);
+            text("ESC: PAUSE  •  R: RESTART  •  M: SOUND", W / 2, H * .79, 13, "#8ebbd1", "center");
+        }
         function drawPause() {
-            ctx.fillStyle = "rgba(0,0,0,.78)"; ctx.fillRect(0, 0, W, H);
-            panel(W / 2 - 190, H / 2 - 190, 380, 380);
-            text("GAME PAUSED", W / 2, H / 2 - 135, 30, blue, "center");
-            text("LEVEL " + level + "  |  SCORE " + score, W / 2, H / 2 - 95, 15, gold, "center");
-            button("RESUME", W / 2 - 115, H / 2 - 55, 230, 42);
-            button("RESTART LEVEL", W / 2 - 115, H / 2 + 5, 230, 42);
-            button("SOUND: " + (soundOn ? "ON" : "OFF"), W / 2 - 115, H / 2 + 65, 230, 42);
-            button("MAIN MENU", W / 2 - 115, H / 2 + 125, 230, 42);
-            text("ESC: RESUME / PAUSE", W / 2, H / 2 + 175, 12, "#9bbbd0", "center");
+            ctx.fillStyle = "rgba(0,5,15,.82)";
+            ctx.fillRect(0, 0, W, H);
+            panel(W / 2 - 190, H * .20, 380, H * .60);
+            text("MISSION PAUSED", W / 2, H * .30, 29, gold, "center");
+            text("LEVEL " + level + "  |  " + difficulty, W / 2, H * .39, 16, blue, "center");
+            text("SCORE: " + score, W / 2, H * .45, 16, green, "center");
+            button("RESUME", W / 2 - 110, H * .51, 220, 42);
+            button("RESTART LEVEL", W / 2 - 110, H * .59, 220, 42);
+            button("SOUND: " + (soundOn ? "ON" : "OFF"), W / 2 - 110, H * .67, 220, 42);
+            button("MAIN MENU", W / 2 - 110, H * .75, 220, 42);
+        }
+        function drawEnd() {
+            text(state === "win" ? "LEVEL " + level + " COMPLETED!" : "POWER SYSTEM FAILED", W / 2, H * .35, 34, state === "win" ? green : red, "center");
+            text("SCORE: " + score, W / 2, H * .46, 20, gold, "center");
+            if (state === "win" && level === 5) button("FINISH GAME", W / 2 - 100, H * .63, 200, 50);
+            else {
+                button("RESTART", W / 2 - 90, H * .56, 180, 45);
+                if (state === "win") button("NEXT LEVEL", W / 2 - 90, H * .66, 180, 45);
+            }
         }
         function draw() {
-            ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#030914"; ctx.fillRect(0, 0, W, H); grid();
-            if (state === "menu") {
-                text("CONDUIT PANTOGRAPH", W / 2, H * .30, 38, blue, "center");
-                text("MISSION CONTROL SYSTEM", W / 2, H * .39, 18, gold, "center");
-                text("Manage your energy, combos and mission objectives.", W / 2, H * .47, 16, "white", "center");
-                button("START MISSION", W / 2 - 100, H * .57, 200, 50);
-                text("PRESS ESC TO PAUSE DURING GAMEPLAY", W / 2, H * .70, 12, "#8ebbd1", "center");
-            }
+            ctx.clearRect(0, 0, W, H);
+            ctx.fillStyle = "#030914"; ctx.fillRect(0, 0, W, H);
+            grid();
+            if (state === "menu") drawMenu();
             if (state === "playing" || state === "paused") {
-                scale += (targetScale - scale) * .12; hud(); blueprint(); wall(); drawBlocks(); drawCells(); drawHazards(); drawEffects(); drawMission();
+                drawHUD(); drawBlueprint(); drawWall();
+                drawBlocks(); drawCells(); drawHazards(); drawEffects(); drawMission();
                 if (warning) text("⚠ COLLISION DANGER!", W / 2, H * .16, 20, red, "center");
-                text("CONNECT BLOCKS AND COLLECT CELLS", W / 2, H * .95, 13, "#b7d8eb", "center");
+                text("DRAG OPPOSITE POLARITY BLOCKS TO CONNECT", W / 2, H * .95, 13, "#b7d8eb", "center");
                 if (state === "paused") drawPause();
             }
-            if (state === "win" || state === "lose") {
-                text(state === "win" ? "LEVEL " + level + " COMPLETED!" : "POWER SYSTEM FAILED", W / 2, H * .35, 34, state === "win" ? green : red, "center");
-                text("SCORE: " + score, W / 2, H * .46, 20, gold, "center");
-                if (state === "win" && level === 5) button("FINISH GAME", W / 2 - 100, H * .63, 200, 50);
-                else { button("RESTART", W / 2 - 90, H * .56, 180, 45); if (state === "win") button("NEXT LEVEL", W / 2 - 90, H * .66, 180, 45) }
-            }
+            if (state === "win" || state === "lose") drawEnd();
             if (state === "complete") {
                 text("MASTER SUBSTATION RESTORED!", W / 2, H * .35, 34, green, "center");
                 text("ALL FIVE LEVELS COMPLETED", W / 2, H * .45, 19);
@@ -236,42 +377,57 @@
             }
             requestAnimationFrame(draw);
         }
-        function blocked(x, y) { return walls.some(w => x > w.x - 22 && x < w.x + w.w + 22 && y > w.y - 22 && y < w.y + w.h + 22) }
+        function blocked(x, y) {
+            return walls.some(w => x > w.x - 22 && x < w.x + w.w + 22 && y > w.y - 22 && y < w.y + w.h + 22);
+        }
         function collectCells() {
             cells.forEach(c => {
                 if (c.active && Math.hypot(selected.x - c.x, selected.y - c.y) < 38) {
-                    c.active = false; collected++; energy = Math.min(100, energy + c.value);
-                    score += c.value * 10 * multiplier; effects.push({ x: c.x, y: c.y, life: 25, color: green });
-                    addCombo(); cellSound(); updateMission();
+                    c.active = false; collected++;
+                    energy = Math.min(difficultySettings[difficultyIndex].energy, energy + c.value);
+                    score += c.value * 10 * multiplier;
+                    effects.push({ x: c.x, y: c.y, life: 30, color: green });
+                    cellSound(); addCombo(); updateMission();
                 }
             });
         }
-        function pauseAction(x, y) {
-            if (y > H / 2 - 75 && y < H / 2 - 15) { state = "playing"; clickSound(); return }
-            if (y > H / 2 - 15 && y < H / 2 + 50) { clickSound(); start(); return }
-            if (y > H / 2 + 50 && y < H / 2 + 110) { soundOn = !soundOn; if (soundOn) initAudio(); clickSound(); return }
-            if (y > H / 2 + 110 && y < H / 2 + 170) { state = "menu"; clickSound(); return }
-        }
         function down(x, y) {
-            initAudio();
-            if (state === "menu") { clickSound(); start(); return }
-            if (state === "paused") { pauseAction(x, y); return }
-            if (state === "complete") { clickSound(); level = 1; score = 0; start(); return }
-            if (state === "win") {
-                if (level === 5 && y > H * .60) { clickSound(); state = "complete"; return }
-                if (level < 5 && y > H * .64) { clickSound(); level++; start(); return }
-                if (y > H * .54) { clickSound(); start() } return;
+            if (state === "menu") {
+                if (y > H * .38 && y < H * .46) {
+                    let i = Math.floor((x - (W / 2 - 225)) / 155);
+                    if (i >= 0 && i < 3) { difficultyIndex = i; difficulty = difficultySettings[i].name; clickSound(); return }
+                }
+                if (y > H * .60) { initAudio(); clickSound(); start() }
+                return;
             }
-            if (state === "lose") { clickSound(); start(); return }
+            if (state === "paused") {
+                if (y > H * .50 && y < H * .59) { state = "playing"; clickSound(); return }
+                if (y > H * .59 && y < H * .67) { clickSound(); start(); return }
+                if (y > H * .67 && y < H * .75) { soundOn = !soundOn; if (soundOn) initAudio(); clickSound(); return }
+                if (y > H * .75) { state = "menu"; clickSound(); return }
+                return;
+            }
+            if (state === "complete") {
+                level = 1; score = 0; start(); return;
+            }
+            if (state === "win") {
+                if (level === 5 && y > H * .60) { state = "complete"; return }
+                if (level < 5 && y > H * .64) { level++; start(); return }
+                if (y > H * .54) { start(); return }
+            }
+            if (state === "lose") { start(); return }
             if (state !== "playing") return;
             selected = blocks.find(b => Math.hypot(b.x - x, b.y - y) < 36) || null;
-            dragging = !!selected; if (selected) clickSound();
+            dragging = !!selected;
+            if (selected) clickSound();
         }
         function move(x, y) {
-            if (state !== "playing") return;
-            if (dragging && selected) {
-                let nx = Math.max(45, Math.min(W - 45, x)), ny = Math.max(H * .29, Math.min(H * .78, y));
-                if (!blocked(nx, ny)) { selected.x = nx; selected.y = ny; collectCells() }
+            if (state !== "playing" || !dragging || !selected) return;
+            let nx = Math.max(45, Math.min(W - 45, x));
+            let ny = Math.max(H * .29, Math.min(H * .78, y));
+            if (!blocked(nx, ny)) {
+                selected.x = nx; selected.y = ny;
+                collectCells();
             }
         }
         function up() {
@@ -283,54 +439,95 @@
                 if (energy >= cost) {
                     bridges.push({ x1: selected.x, y1: selected.y, x2: target.x, y2: target.y, stability: 100 });
                     blocks = blocks.filter(b => b !== selected && b !== target);
-                    energy -= cost; connections++; addCombo(); score += (150 + Math.round(energy)) * multiplier;
-                    energy = Math.min(100, energy + 5); connectSound(); updateMission();
+                    energy -= cost; connections++;
+                    addCombo();
+                    score += (150 + Math.round(energy)) * multiplier * difficultySettings[difficultyIndex].bonus;
+                    energy = Math.min(difficultySettings[difficultyIndex].energy, energy + 5);
+                    connectSound(); updateMission();
                     if (blocks.length === 0) { state = "win"; winSound() }
                 } else { state = "lose"; loseSound() }
-            } else { energy = Math.max(0, energy - 5); resetCombo(); tone(180, .12, "triangle", .04); if (energy <= 0) { state = "lose"; loseSound() } }
+            } else {
+                energy = Math.max(0, energy - 5);
+                resetCombo();
+                if (energy <= 0) { state = "lose"; loseSound() }
+            }
             selected = null;
         }
-        function resetCombo() { combo = 0; multiplier = 1; comboTimer = 0; comboMessage = "" }
         function hitBlock(b) {
-            if (state !== "playing" || !blocks.includes(b)) return;
-            b.health -= 18; energy = Math.max(0, energy - 3); effects.push({ x: b.x, y: b.y, life: 25, color: red }); shockSound(); resetCombo();
-            if (b.health <= 0) { blocks = blocks.filter(p => p !== b); if (blocks.length === 0) { state = "win"; winSound() } }
+            if (!blocks.includes(b) || state !== "playing") return;
+            b.health -= 18;
+            energy = Math.max(0, energy - 3);
+            effects.push({ x: b.x, y: b.y, life: 30, color: red });
+            shockSound(); resetCombo();
+            if (b.health <= 0) {
+                blocks = blocks.filter(p => p !== b);
+                if (blocks.length === 0) { state = "win"; winSound() }
+            }
             if (energy <= 0) { state = "lose"; loseSound() }
         }
         canvas.addEventListener("mousedown", e => down(e.clientX, e.clientY));
         canvas.addEventListener("mousemove", e => move(e.clientX, e.clientY));
         canvas.addEventListener("mouseup", up);
-        canvas.addEventListener("touchstart", e => { e.preventDefault(); let t = e.touches[0]; down(t.clientX, t.clientY) }, { passive: false });
-        canvas.addEventListener("touchmove", e => { e.preventDefault(); let t = e.touches[0]; move(t.clientX, t.clientY) }, { passive: false });
+        canvas.addEventListener("mouseleave", up);
+        canvas.addEventListener("touchstart", e => {
+            e.preventDefault(); let t = e.touches[0]; down(t.clientX, t.clientY);
+        }, { passive: false });
+        canvas.addEventListener("touchmove", e => {
+            e.preventDefault(); let t = e.touches[0]; move(t.clientX, t.clientY);
+        }, { passive: false });
         canvas.addEventListener("touchend", up);
-        canvas.addEventListener("wheel", e => { if (state === "playing") targetScale = Math.max(.5, Math.min(2, targetScale + (e.deltaY < 0 ? .1 : -.1))) });
+        canvas.addEventListener("wheel", e => {
+            if (state === "playing") targetScale = Math.max(.5, Math.min(2, targetScale + (e.deltaY < 0 ? .1 : -.1)));
+        });
         addEventListener("keydown", e => {
             if (e.key === "Escape") {
                 if (state === "playing") state = "paused";
                 else if (state === "paused") state = "playing";
-                return;
             }
-            if (state !== "playing") return;
+            if (e.key.toLowerCase() === "m") {
+                soundOn = !soundOn; if (soundOn) initAudio();
+            }
+            if (e.key.toLowerCase() === "r" && state === "playing") start();
             if (e.key === "+" || e.key === "=") targetScale = Math.min(2, targetScale + .1);
             if (e.key === "-") targetScale = Math.max(.5, targetScale - .1);
-            if (selected) { if (e.key === "ArrowLeft") selected.x -= 8; if (e.key === "ArrowRight") selected.x += 8; if (e.key === "ArrowUp") selected.y -= 8; if (e.key === "ArrowDown") selected.y += 8 }
-            if (e.key.toLowerCase() === "r") start();
+            if (selected && state === "playing") {
+                if (e.key === "ArrowLeft") selected.x -= 8;
+                if (e.key === "ArrowRight") selected.x += 8;
+                if (e.key === "ArrowUp") selected.y -= 8;
+                if (e.key === "ArrowDown") selected.y += 8;
+            }
         });
+        function resetCombo() { combo = 0; multiplier = 1 }
         setInterval(() => {
             if (state !== "playing") return;
-            time++; if (comboTimer > 0) comboTimer--;
+            time++;
+            scale += (targetScale - scale) * .1;
+            let settings = difficultySettings[difficultyIndex];
             surges.forEach(s => {
-                s.x += s.v; if (s.x > W * .94 || s.x < W * .38) s.v *= -1;
-                blocks.slice().forEach(b => { if (Math.hypot(s.x - b.x, s.y - b.y) < s.r + 22) hitBlock(b) });
-                bridges.forEach(b => { if (Math.hypot(s.x - (b.x1 + b.x2) / 2, s.y - (b.y1 + b.y2) / 2) < s.r + 30) b.stability = Math.max(0, b.stability - 2) });
+                s.x += s.v;
+                if (s.x > W * .94 || s.x < W * .38) s.v *= -1;
+                blocks.slice().forEach(b => {
+                    if (Math.hypot(s.x - b.x, s.y - b.y) < s.r + 22) hitBlock(b);
+                });
+                bridges.forEach(b => {
+                    if (Math.hypot(s.x - (b.x1 + b.x2) / 2, s.y - (b.y1 + b.y2) / 2) < s.r + 30) {
+                        b.stability = Math.max(0, b.stability - 2);
+                    }
+                });
             });
             barriers.forEach(b => {
-                b.y += b.v; if (b.y > H * .58 || b.y < H * .30) b.v *= -1;
-                blocks.slice().forEach(p => { if (p.x > b.x - 25 && p.x < b.x + b.w + 25 && p.y > b.y - 22 && p.y < b.y + b.h + 22) hitBlock(p) });
+                b.y += b.v;
+                if (b.y > H * .58 || b.y < H * .30) b.v *= -1;
+                blocks.slice().forEach(p => {
+                    if (p.x > b.x - 25 && p.x < b.x + b.w + 25 && p.y > b.y - 22 && p.y < b.y + b.h + 22) hitBlock(p);
+                });
             });
-            bridges.forEach(b => { if (b.stability <= 0 && state === "playing") { state = "lose"; loseSound() } });
-            effects.forEach(e => e.life--); effects = effects.filter(e => e.life > 0);
-            energy = Math.max(0, energy - .015 * level);
+            bridges.forEach(b => {
+                if (b.stability <= 0 && state === "playing") { state = "lose"; loseSound() }
+            });
+            effects.forEach(e => e.life--);
+            effects = effects.filter(e => e.life > 0);
+            energy = Math.max(0, energy - settings.drain * level);
             warning = energy < 30 || surges.some(s => blocks.some(b => Math.hypot(s.x - b.x, s.y - b.y) < 75)) ? 1 : 0;
             if (warning && time - lastAlarm > 45) { warningSound(); lastAlarm = time }
             if (energy <= 0 && state === "playing") { state = "lose"; loseSound() }
