@@ -34,13 +34,8 @@
         let selected = null, dragging = false, energy = 100, moves = 0, score = 0;
         let scale = 1, time = 0, warning = 0, particles = [];
         const C = { blue: "#36baff", red: "#ff5275", green: "#35ffc0", gold: "#ffc45a" };
-        const objectives = [
-            "Learn basic polarity alignment",
-            "Connect bridges while avoiding surges",
-            "Manage multiple conduit connections",
-            "Survive faster electrical hazards",
-            "Complete the ultimate relay network"
-        ];
+        const levelNames = ["Training Relay", "Surge Corridor", "Dual Conduit", "Voltage Maze", "Master Substation"];
+        const levelGoals = [2, 3, 4, 4, 5];
         function resize() { canvas.width = W = innerWidth; canvas.height = H = innerHeight }
         addEventListener("resize", resize); resize();
         function text(t, x, y, s = 17, c = "#eaf8ff", a = "left") {
@@ -55,15 +50,21 @@
         }
         function createLevel() {
             blocks = []; bridges = []; surges = []; particles = [];
-            let pairs = level + 1;
-            for (let i = 0; i < pairs; i++) {
-                let y = H * (.34 + i * .34 / pairs);
-                blocks.push({ x: W * .16, y, p: "blue", id: i });
-                blocks.push({ x: W * .39, y, p: "red", id: i + pairs });
+            let count = levelGoals[level - 1];
+            for (let i = 0; i < count; i++) {
+                let spacing = Math.min(.10, .30 / count);
+                let y = H * (.34 + i * spacing);
+                let x1 = level >= 4 ? W * (.14 + (i % 2) * .04) : W * .16;
+                let x2 = level >= 4 ? W * (.40 - (i % 2) * .03) : W * .39;
+                blocks.push({ x: x1, y, p: "blue", id: i });
+                blocks.push({ x: x2, y: H * (.34 + i * spacing), p: "red", id: i + count });
             }
             if (level >= 2) {
                 for (let i = 0; i < level; i++) {
-                    surges.push({ x: W * .48 + i * W * .075, y: H * .56, r: 15 + level * 2, v: 2 + level * .4 });
+                    surges.push({
+                        x: W * (.48 + i * .065), y: H * (.46 + (i % 2) * .16),
+                        r: 14 + level * 2, v: (2 + level * .55) * (i % 2 ? -1 : 1)
+                    });
                 }
             }
             energy = 100; moves = 0; score = 0; scale = 1; time = 0; warning = 0; selected = null;
@@ -77,19 +78,18 @@
         function blueprint() {
             panel(25, H * .25, W * .23, H * .52);
             text("MINI BLUEPRINT", 45, H * .25 + 30, 16, C.blue);
-            blocks.forEach((b, i) => {
-                let y = H * .34 + (i % Math.ceil(blocks.length / 2)) * H * .07;
-                ctx.strokeStyle = C[b.p]; ctx.setLineDash([5, 4]);
-                ctx.strokeRect(W * .07, y - 15, W * .13, 30); ctx.setLineDash([]);
-                text(b.p === "blue" ? "−" : "+", W * .135, y + 7, 22, C[b.p], "center");
-            });
+            for (let i = 0; i < levelGoals[level - 1]; i++) {
+                let y = H * (.35 + i * .075);
+                ctx.strokeStyle = i % 2 ? C.red : C.blue;
+                ctx.setLineDash([5, 4]); ctx.strokeRect(W * .07, y - 15, W * .13, 30); ctx.setLineDash([]);
+                text(i % 2 ? "+" : "−", W * .135, y + 7, 22, i % 2 ? C.red : C.blue, "center");
+            }
         }
         function wall() {
             panel(W * .35, H * .25, W * .62, H * .52);
             text("GIANT CONDUIT WALL", W * .38, H * .25 + 30, 16, C.green);
             for (let i = 0; i < 5; i++) {
-                ctx.strokeStyle = "#24506c";
-                ctx.strokeRect(W * .39 + i * W * .115, H * .37, W * .09, H * .28);
+                ctx.strokeStyle = "#24506c"; ctx.strokeRect(W * .39 + i * .115, H * .37, W * .09, H * .28);
             }
             bridges.forEach(b => {
                 ctx.strokeStyle = C.green; ctx.lineWidth = 8;
@@ -120,7 +120,7 @@
         function hud() {
             panel(20, 15, W - 40, 85);
             text("G1436 / CONDUIT PANTOGRAPH", 40, 48, 20, C.blue);
-            text("LEVEL " + level + " / 5", 40, 78, 14);
+            text("LEVEL " + level + " / 5  •  " + levelNames[level - 1], 40, 78, 14);
             text("ENERGY " + Math.round(energy) + "%", W * .70, 48, 15, C.gold);
             text("SCORE " + score, W * .70, 78, 14, C.green);
             ctx.fillStyle = "#23425c"; ctx.fillRect(W * .84, 38, W * .12, 12);
@@ -131,32 +131,31 @@
             ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#030914"; ctx.fillRect(0, 0, W, H); grid();
             if (state === "menu") {
                 text("CONDUIT PANTOGRAPH", W / 2, H * .27, 38, C.blue, "center");
-                text("FIVE LEVEL RELAY CHALLENGE", W / 2, H * .27 + 35, 16, "#9db9cc", "center");
-                text("Scale, align and connect plasma conduits.", W / 2, H * .43, 18, "#eaf8ff", "center");
+                text("FIVE UNIQUE SUBSTATION CHALLENGES", W / 2, H * .27 + 35, 16, "#9db9cc", "center");
+                text("Master polarity alignment and survive electrical hazards.", W / 2, H * .43, 17, "#eaf8ff", "center");
                 button("START MISSION", W / 2 - 100, H * .55, 200, 50);
-                text("5 LEVELS • PROGRESSIVE DIFFICULTY", W / 2, H * .75, 15, C.green, "center");
+                text("LEVELS 1–5 • PROGRESSIVE DIFFICULTY", W / 2, H * .75, 15, C.green, "center");
             }
             if (state === "playing") {
                 hud(); blueprint(); wall(); drawBlocks(); drawSurges();
                 panel(W * .35, H * .82, W * .62, 48);
-                text("OBJECTIVE: " + objectives[level - 1], W * .38, H * .82 + 29, 15, C.blue);
-                text("DRAG OPPOSITE POLARITIES TO CONNECT", W / 2, H * .95, 13, "#b7d8eb", "center");
-                if (warning > 0) text("⚠ VOLTAGE SURGE WARNING", W / 2, H * .15, 20, C.red, "center");
+                text("OBJECTIVE: CONNECT " + levelGoals[level - 1] + " POLARITY PAIRS", W * .38, H * .82 + 29, 15, C.blue);
+                text("DRAG OPPOSITE POLARITY BLOCKS TOGETHER", W / 2, H * .95, 13, "#b7d8eb", "center");
+                if (warning > 0) text("⚠ HIGH VOLTAGE DETECTED", W / 2, H * .15, 20, C.red, "center");
             }
             if (state === "win" || state === "lose") {
                 text(state === "win" ? "LEVEL " + level + " COMPLETED!" : "MISSION FAILED", W / 2, H * .34, 36, state === "win" ? C.green : C.red, "center");
-                text(state === "win" ? "Relay network successfully stabilized." : "The conduit system lost power.", W / 2, H * .44, 17);
+                text(state === "win" ? "Substation challenge successfully completed." : "The relay system lost power.", W / 2, H * .44, 17);
                 text("SCORE: " + score, W / 2, H * .50, 18, C.gold, "center");
-                if (state === "win" && level === 5) {
-                    button("FINISH GAME", W / 2 - 100, H * .62, 200, 50);
-                } else {
+                if (state === "win" && level === 5) button("FINISH GAME", W / 2 - 100, H * .62, 200, 50);
+                else {
                     button("RESTART", W / 2 - 90, H * .56, 180, 45);
                     if (state === "win") button("NEXT LEVEL", W / 2 - 90, H * .66, 180, 45);
                 }
             }
             if (state === "complete") {
                 text("SUBSTATION MASTER!", W / 2, H * .34, 38, C.green, "center");
-                text("ALL FIVE LEVELS COMPLETED", W / 2, H * .44, 19);
+                text("ALL FIVE CHALLENGES COMPLETED", W / 2, H * .44, 19);
                 text("FINAL SCORE: " + score, W / 2, H * .52, 19, C.gold, "center");
                 button("PLAY AGAIN", W / 2 - 100, H * .64, 200, 50);
             }
@@ -189,8 +188,7 @@
             if (target) {
                 bridges.push({ x1: selected.x, y1: selected.y, x2: target.x, y2: target.y });
                 blocks = blocks.filter(b => b !== selected && b !== target);
-                moves++; score += 100 + Math.round(energy);
-                energy = Math.min(100, energy + 8);
+                moves++; score += 100 + Math.round(energy); energy = Math.min(100, energy + 8);
                 if (blocks.length === 0) state = "win";
             } else {
                 moves++; energy -= 5;
