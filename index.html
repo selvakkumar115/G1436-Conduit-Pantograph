@@ -36,6 +36,7 @@
         let scale = 1, targetScale = 1, warning = 0, audio = null, lastAlarm = 0;
         let combo = 0, multiplier = 1, comboMessage = "", comboTimer = 0;
         let collected = 0, connections = 0, missionDone = false, missionMessage = "";
+        let soundOn = true, pausedFrom = "playing", pauseSelection = 0;
         const blue = "#36baff", red = "#ff5275", green = "#35ffc0", gold = "#ffc45a";
         const goals = [2, 3, 4, 4, 5];
         const names = ["Training Relay", "Surge Corridor", "Dual Conduit", "Voltage Maze", "Master Substation"];
@@ -49,12 +50,14 @@
 
         function resize() { canvas.width = W = innerWidth; canvas.height = H = innerHeight }
         addEventListener("resize", resize); resize();
+
         function initAudio() {
+            if (!soundOn) return;
             if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
             if (audio.state === "suspended") audio.resume();
         }
         function tone(freq, duration, type = "sine", volume = .08, slide = 0) {
-            if (!audio) return;
+            if (!soundOn || !audio) return;
             const osc = audio.createOscillator(), gain = audio.createGain();
             osc.type = type; osc.frequency.setValueAtTime(freq, audio.currentTime);
             if (slide) osc.frequency.linearRampToValueAtTime(slide, audio.currentTime + duration);
@@ -81,8 +84,7 @@
             let m = missions[level - 1], value = m.type === "connect" ? connections : collected;
             if (!missionDone && value >= m.target) {
                 missionDone = true; score += 500; missionMessage = "MISSION COMPLETED! +500";
-                effects.push({ x: W * .68, y: H * .24, life: 25, color: green });
-                winSound();
+                effects.push({ x: W * .68, y: H * .24, life: 25, color: green }); winSound();
             }
         }
         function spawnCells() {
@@ -186,7 +188,7 @@
         function drawEffects() {
             effects.forEach(e => { ctx.globalAlpha = Math.max(0, e.life / 25); ctx.strokeStyle = e.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, 35 - e.life, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1 });
             if (comboTimer > 0 && comboMessage) { ctx.globalAlpha = Math.min(1, comboTimer / 20); text(comboMessage, W * .68, H * .22, 25, gold, "center"); ctx.globalAlpha = 1 }
-            if (missionMessage) { text(missionMessage, W * .68, H * .28, 17, green, "center") }
+            if (missionMessage) text(missionMessage, W * .68, H * .28, 17, green, "center");
         }
         function drawMission() {
             let m = missions[level - 1], value = m.type === "connect" ? connections : collected;
@@ -194,18 +196,31 @@
             text("MISSION: " + m.title, W * .38, H * .75 + 21, 14, gold);
             text(m.desc + " (" + Math.min(value, m.target) + "/" + m.target + ")", W * .38, H * .75 + 42, 13, green);
         }
+        function drawPause() {
+            ctx.fillStyle = "rgba(0,0,0,.78)"; ctx.fillRect(0, 0, W, H);
+            panel(W / 2 - 190, H / 2 - 190, 380, 380);
+            text("GAME PAUSED", W / 2, H / 2 - 135, 30, blue, "center");
+            text("LEVEL " + level + "  |  SCORE " + score, W / 2, H / 2 - 95, 15, gold, "center");
+            button("RESUME", W / 2 - 115, H / 2 - 55, 230, 42);
+            button("RESTART LEVEL", W / 2 - 115, H / 2 + 5, 230, 42);
+            button("SOUND: " + (soundOn ? "ON" : "OFF"), W / 2 - 115, H / 2 + 65, 230, 42);
+            button("MAIN MENU", W / 2 - 115, H / 2 + 125, 230, 42);
+            text("ESC: RESUME / PAUSE", W / 2, H / 2 + 175, 12, "#9bbbd0", "center");
+        }
         function draw() {
             ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#030914"; ctx.fillRect(0, 0, W, H); grid();
             if (state === "menu") {
                 text("CONDUIT PANTOGRAPH", W / 2, H * .30, 38, blue, "center");
-                text("LEVEL-SPECIFIC MISSIONS", W / 2, H * .39, 18, gold, "center");
-                text("Complete unique objectives in all five levels.", W / 2, H * .47, 16, "white", "center");
+                text("MISSION CONTROL SYSTEM", W / 2, H * .39, 18, gold, "center");
+                text("Manage your energy, combos and mission objectives.", W / 2, H * .47, 16, "white", "center");
                 button("START MISSION", W / 2 - 100, H * .57, 200, 50);
+                text("PRESS ESC TO PAUSE DURING GAMEPLAY", W / 2, H * .70, 12, "#8ebbd1", "center");
             }
-            if (state === "playing") {
+            if (state === "playing" || state === "paused") {
                 scale += (targetScale - scale) * .12; hud(); blueprint(); wall(); drawBlocks(); drawCells(); drawHazards(); drawEffects(); drawMission();
                 if (warning) text("⚠ COLLISION DANGER!", W / 2, H * .16, 20, red, "center");
                 text("CONNECT BLOCKS AND COLLECT CELLS", W / 2, H * .95, 13, "#b7d8eb", "center");
+                if (state === "paused") drawPause();
             }
             if (state === "win" || state === "lose") {
                 text(state === "win" ? "LEVEL " + level + " COMPLETED!" : "POWER SYSTEM FAILED", W / 2, H * .35, 34, state === "win" ? green : red, "center");
@@ -231,9 +246,16 @@
                 }
             });
         }
+        function pauseAction(x, y) {
+            if (y > H / 2 - 75 && y < H / 2 - 15) { state = "playing"; clickSound(); return }
+            if (y > H / 2 - 15 && y < H / 2 + 50) { clickSound(); start(); return }
+            if (y > H / 2 + 50 && y < H / 2 + 110) { soundOn = !soundOn; if (soundOn) initAudio(); clickSound(); return }
+            if (y > H / 2 + 110 && y < H / 2 + 170) { state = "menu"; clickSound(); return }
+        }
         function down(x, y) {
             initAudio();
             if (state === "menu") { clickSound(); start(); return }
+            if (state === "paused") { pauseAction(x, y); return }
             if (state === "complete") { clickSound(); level = 1; score = 0; start(); return }
             if (state === "win") {
                 if (level === 5 && y > H * .60) { clickSound(); state = "complete"; return }
@@ -246,13 +268,14 @@
             dragging = !!selected; if (selected) clickSound();
         }
         function move(x, y) {
+            if (state !== "playing") return;
             if (dragging && selected) {
                 let nx = Math.max(45, Math.min(W - 45, x)), ny = Math.max(H * .29, Math.min(H * .78, y));
                 if (!blocked(nx, ny)) { selected.x = nx; selected.y = ny; collectCells() }
             }
         }
         function up() {
-            if (!dragging || !selected) return;
+            if (state !== "playing" || !dragging || !selected) return;
             dragging = false;
             let target = blocks.find(b => b !== selected && b.p !== selected.p && Math.hypot(b.x - selected.x, b.y - selected.y) < 85 * scale);
             if (target) {
@@ -269,7 +292,7 @@
         }
         function resetCombo() { combo = 0; multiplier = 1; comboTimer = 0; comboMessage = "" }
         function hitBlock(b) {
-            if (!blocks.includes(b)) return;
+            if (state !== "playing" || !blocks.includes(b)) return;
             b.health -= 18; energy = Math.max(0, energy - 3); effects.push({ x: b.x, y: b.y, life: 25, color: red }); shockSound(); resetCombo();
             if (b.health <= 0) { blocks = blocks.filter(p => p !== b); if (blocks.length === 0) { state = "win"; winSound() } }
             if (energy <= 0) { state = "lose"; loseSound() }
@@ -282,6 +305,12 @@
         canvas.addEventListener("touchend", up);
         canvas.addEventListener("wheel", e => { if (state === "playing") targetScale = Math.max(.5, Math.min(2, targetScale + (e.deltaY < 0 ? .1 : -.1))) });
         addEventListener("keydown", e => {
+            if (e.key === "Escape") {
+                if (state === "playing") state = "paused";
+                else if (state === "paused") state = "playing";
+                return;
+            }
+            if (state !== "playing") return;
             if (e.key === "+" || e.key === "=") targetScale = Math.min(2, targetScale + .1);
             if (e.key === "-") targetScale = Math.max(.5, targetScale - .1);
             if (selected) { if (e.key === "ArrowLeft") selected.x -= 8; if (e.key === "ArrowRight") selected.x += 8; if (e.key === "ArrowUp") selected.y -= 8; if (e.key === "ArrowDown") selected.y += 8 }
