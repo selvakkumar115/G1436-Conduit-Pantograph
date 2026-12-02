@@ -33,7 +33,7 @@
         const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
         let W, H, level = 1, state = "menu", blocks = [], bridges = [], surges = [], barriers = [], walls = [];
         let selected = null, dragging = false, energy = 100, score = 0, time = 0;
-        let scale = 1, targetScale = 1, warning = 0;
+        let scale = 1, targetScale = 1, warning = 0, rotation = 0;
         const goals = [2, 3, 4, 4, 5];
         const names = ["Training Relay", "Surge Corridor", "Dual Conduit", "Voltage Maze", "Master Substation"];
         const blue = "#36baff", red = "#ff5275", green = "#35ffc0", gold = "#ffc45a";
@@ -51,7 +51,7 @@
         }
         function start() {
             state = "playing"; blocks = []; bridges = []; surges = []; barriers = []; walls = [];
-            energy = 100; time = 0; scale = 1; targetScale = 1;
+            energy = 100; time = 0; scale = 1; targetScale = 1; rotation = 0;
             let count = goals[level - 1];
             for (let i = 0; i < count; i++) {
                 let y = H * (.36 + i * .28 / count);
@@ -73,6 +73,11 @@
                     { x: W * .79, y: H * .31, w: W * .06, h: H * .18 }
                 ];
             }
+            if (level === 5) {
+                for (let i = 0; i < 3; i++)
+                    surges.push({ x: W * (.55 + i * .10), y: H * .68, r: 18, v: 2.5 + i });
+                barriers.push({ x: W * .91, y: H * .33, w: 12, h: H * .36, v: 2.8 });
+            }
         }
         function grid() {
             ctx.strokeStyle = "#10283d";
@@ -91,7 +96,7 @@
         }
         function blueprint() {
             panel(25, H * .25, W * .23, H * .53);
-            text("MAZE BLUEPRINT", 45, H * .25 + 30, 16, blue);
+            text("MASTER BLUEPRINT", 45, H * .25 + 30, 16, blue);
             for (let i = 0; i < goals[level - 1]; i++) {
                 let y = H * (.36 + i * .28 / goals[level - 1]);
                 ctx.strokeStyle = i % 2 ? red : blue; ctx.setLineDash([5, 4]);
@@ -101,7 +106,7 @@
         }
         function wall() {
             panel(W * .35, H * .25, W * .62, H * .53);
-            text("VOLTAGE MAZE", W * .38, H * .25 + 30, 16, green);
+            text(level === 5 ? "MASTER SUBSTATION" : "CONDUIT WALL", W * .38, H * .25 + 30, 16, green);
             for (let i = 0; i < 5; i++) {
                 ctx.strokeStyle = "#24506c"; ctx.strokeRect(W * .39 + i * .115, H * .37, W * .09, H * .28);
             }
@@ -111,7 +116,7 @@
             });
             bridges.forEach(b => {
                 ctx.strokeStyle = b.stability > 40 ? green : gold; ctx.lineWidth = 8;
-                ctx.shadowBlur = 15; ctx.shadowColor = ctx.strokeStyle;
+                ctx.shadowBlur = 16; ctx.shadowColor = ctx.strokeStyle;
                 ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
                 ctx.shadowBlur = 0;
             });
@@ -137,13 +142,20 @@
                 ctx.fillStyle = "#ff784d"; ctx.shadowBlur = 20; ctx.shadowColor = red;
                 ctx.fillRect(b.x, b.y, b.w, b.h); ctx.shadowBlur = 0;
             });
+            if (level === 5) {
+                ctx.save(); ctx.translate(W * .76, H * .52); ctx.rotate(rotation);
+                ctx.strokeStyle = red; ctx.lineWidth = 8; ctx.shadowBlur = 20; ctx.shadowColor = red;
+                ctx.beginPath(); ctx.moveTo(-65, 0); ctx.lineTo(65, 0); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, -65); ctx.lineTo(0, 65); ctx.stroke();
+                ctx.shadowBlur = 0; ctx.restore();
+            }
         }
         function draw() {
             ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#030914"; ctx.fillRect(0, 0, W, H); grid();
             if (state === "menu") {
                 text("CONDUIT PANTOGRAPH", W / 2, H * .30, 38, blue, "center");
-                text("LEVEL 4: VOLTAGE MAZE", W / 2, H * .39, 18, gold, "center");
-                text("Navigate restricted paths and avoid electrical barriers.", W / 2, H * .47, 16, "white", "center");
+                text("THE MASTER SUBSTATION", W / 2, H * .39, 19, gold, "center");
+                text("Five levels. One final electrical control challenge.", W / 2, H * .47, 16, "white", "center");
                 button("START MISSION", W / 2 - 100, H * .57, 200, 50);
             }
             if (state === "playing") {
@@ -152,7 +164,7 @@
                 panel(W * .35, H * .82, W * .62, 48);
                 text("BLOCKS " + blocks.length, W * .38, H * .82 + 29, 14, blue);
                 text("SCALE " + scale.toFixed(2) + "x", W * .93, H * .82 + 29, 14, green, "right");
-                if (warning) text("⚠ MAZE HAZARD NEARBY!", W / 2, H * .16, 20, red, "center");
+                if (warning) text("⚠ CRITICAL VOLTAGE DANGER!", W / 2, H * .16, 20, red, "center");
                 text("DRAG OPPOSITE POLARITY BLOCKS TO CONNECT", W / 2, H * .95, 13, "#b7d8eb", "center");
             }
             if (state === "win" || state === "lose") {
@@ -165,7 +177,7 @@
                 }
             }
             if (state === "complete") {
-                text("SUBSTATION MASTER!", W / 2, H * .35, 38, green, "center");
+                text("MASTER SUBSTATION RESTORED!", W / 2, H * .35, 34, green, "center");
                 text("ALL FIVE LEVELS COMPLETED", W / 2, H * .45, 19);
                 text("FINAL SCORE: " + score, W / 2, H * .53, 20, gold, "center");
                 button("PLAY AGAIN", W / 2 - 100, H * .65, 200, 50);
@@ -234,7 +246,7 @@
         });
         setInterval(() => {
             if (state !== "playing") return;
-            time++;
+            time++; rotation += .035;
             if (level >= 2) {
                 surges.forEach(s => {
                     s.x += s.v;
@@ -252,6 +264,11 @@
                         if (p.x > b.x - 25 && p.x < b.x + b.w + 25 && p.y > b.y - 20 && p.y < b.y + b.h + 20) energy -= .5;
                     });
                 });
+                if (level === 5) {
+                    blocks.forEach(b => {
+                        if (Math.abs(b.x - W * .76) < 70 && Math.abs(b.y - H * .52) < 70) energy -= .2;
+                    });
+                }
                 bridges.forEach(b => { if (b.stability <= 0) state = "lose" });
                 energy = Math.max(0, energy - .015 * level);
                 warning = energy < 30 || surges.some(s => blocks.some(b => Math.hypot(s.x - b.x, s.y - b.y) < 75)) ? 1 : 0;
