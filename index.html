@@ -31,9 +31,9 @@
     <canvas id="game"></canvas>
     <script>
         const canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
-        let W, H, level = 1, state = "menu", blocks = [], bridges = [], surges = [], barriers = [], walls = [], effects = [];
+        let W, H, level = 1, state = "menu", blocks = [], bridges = [], surges = [], barriers = [], walls = [], effects = [], cells = [];
         let selected = null, dragging = false, energy = 100, score = 0, time = 0;
-        let scale = 1, targetScale = 1, warning = 0, audio = null, lastAlarm = 0;
+        let scale = 1, targetScale = 1, warning = 0, audio = null, lastAlarm = 0, cellPulse = 0;
         const blue = "#36baff", red = "#ff5275", green = "#35ffc0", gold = "#ffc45a";
         const goals = [2, 3, 4, 4, 5];
         const names = ["Training Relay", "Surge Corridor", "Dual Conduit", "Voltage Maze", "Master Substation"];
@@ -41,43 +41,26 @@
         function resize() { canvas.width = W = innerWidth; canvas.height = H = innerHeight }
         addEventListener("resize", resize); resize();
 
-        /* AUDIO ENGINE */
         function initAudio() {
-            if (!audio) {
-                audio = new (window.AudioContext || window.webkitAudioContext)();
-            }
+            if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
             if (audio.state === "suspended") audio.resume();
         }
         function tone(freq, duration, type = "sine", volume = .08, slide = 0) {
             if (!audio) return;
-            const osc = audio.createOscillator();
-            const gain = audio.createGain();
-            osc.type = type;
-            osc.frequency.setValueAtTime(freq, audio.currentTime);
+            const osc = audio.createOscillator(), gain = audio.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, audio.currentTime);
             if (slide) osc.frequency.linearRampToValueAtTime(slide, audio.currentTime + duration);
             gain.gain.setValueAtTime(volume, audio.currentTime);
             gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + duration);
             osc.connect(gain); gain.connect(audio.destination);
             osc.start(); osc.stop(audio.currentTime + duration);
         }
-        function connectSound() {
-            tone(440, .12, "sine", .09, 700);
-            setTimeout(() => tone(880, .2, "triangle", .07, 1100), 100);
-        }
-        function shockSound() {
-            tone(120, .25, "sawtooth", .12, 45);
-            tone(600, .12, "square", .035, 180);
-        }
-        function warningSound() {
-            tone(520, .16, "square", .035, 390);
-        }
-        function winSound() {
-            [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .3, "sine", .08), i * 150));
-        }
-        function loseSound() {
-            tone(300, .35, "triangle", .09, 180);
-            setTimeout(() => tone(180, .5, "triangle", .08, 80), 250);
-        }
+        function connectSound() { tone(440, .12); setTimeout(() => tone(880, .2, "triangle"), 100) }
+        function shockSound() { tone(120, .25, "sawtooth", .12, 45) }
+        function warningSound() { tone(520, .16, "square", .035, 390) }
+        function cellSound() { tone(660, .12, "sine", .09, 950); setTimeout(() => tone(1100, .2, "triangle", .06), 90) }
+        function winSound() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .3), i * 150)) }
+        function loseSound() { tone(300, .35, "triangle", .09, 180); setTimeout(() => tone(180, .5, "triangle", .08, 80), 250) }
         function clickSound() { tone(650, .07, "sine", .04, 450) }
 
         function text(t, x, y, s = 16, c = "#eaf8ff", a = "left") {
@@ -87,12 +70,24 @@
             ctx.fillStyle = "#0a1b2d"; ctx.fillRect(x, y, w, h);
             ctx.strokeStyle = "#265675"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
         }
-        function button(t, x, y, w, h) {
-            panel(x, y, w, h); text(t, x + w / 2, y + h / 2 + 6, 17, "white", "center");
+        function button(t, x, y, w, h) { panel(x, y, w, h); text(t, x + w / 2, y + h / 2 + 6, 17, "white", "center") }
+
+        function spawnCells() {
+            cells = [];
+            let count = level + 2;
+            for (let i = 0; i < count; i++) {
+                cells.push({
+                    x: W * (.48 + (i % 3) * .17),
+                    y: H * (.34 + Math.floor(i / 3) * .19),
+                    value: 15 + (i % 3) * 10,
+                    phase: Math.random() * Math.PI * 2,
+                    active: true
+                });
+            }
         }
         function start() {
             state = "playing"; blocks = []; bridges = []; surges = []; barriers = []; walls = []; effects = [];
-            energy = 100; time = 0; scale = 1; targetScale = 1;
+            energy = 100; time = 0; scale = 1; targetScale = 1; lastAlarm = 0;
             for (let i = 0; i < goals[level - 1]; i++) {
                 let y = H * (.36 + i * .28 / goals[level - 1]);
                 blocks.push({ x: W * .15, y, p: "blue", health: 100 });
@@ -111,6 +106,7 @@
             ];
             if (level === 5) for (let i = 0; i < 3; i++)
                 surges.push({ x: W * (.55 + i * .10), y: H * .68, r: 18, v: 2.5 + i });
+            spawnCells();
         }
         function grid() {
             ctx.strokeStyle = "#10283d";
@@ -167,6 +163,21 @@
                 ctx.restore();
             });
         }
+        function drawCells() {
+            cells.forEach(c => {
+                if (!c.active) return;
+                let bob = Math.sin(time * .08 + c.phase) * 5;
+                ctx.save(); ctx.translate(c.x, c.y + bob);
+                ctx.rotate(Math.sin(time * .04 + c.phase) * .15);
+                ctx.shadowBlur = 25; ctx.shadowColor = green;
+                ctx.fillStyle = "#123e45";
+                ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(16, 0); ctx.lineTo(0, 18); ctx.lineTo(-16, 0); ctx.closePath(); ctx.fill();
+                ctx.strokeStyle = green; ctx.lineWidth = 3; ctx.stroke();
+                ctx.shadowBlur = 0; text("⚡", 0, 6, 16, gold, "center");
+                ctx.restore();
+                text("+" + c.value, c.x, c.y + 30, 12, green, "center");
+            });
+        }
         function drawHazards() {
             surges.forEach(s => {
                 ctx.fillStyle = gold; ctx.shadowBlur = 24; ctx.shadowColor = red;
@@ -190,19 +201,19 @@
             ctx.clearRect(0, 0, W, H); ctx.fillStyle = "#030914"; ctx.fillRect(0, 0, W, H); grid();
             if (state === "menu") {
                 text("CONDUIT PANTOGRAPH", W / 2, H * .30, 38, blue, "center");
-                text("ELECTRICAL SOUND SYSTEM", W / 2, H * .39, 18, gold, "center");
-                text("Connect polarity blocks and restore the substation.", W / 2, H * .47, 16, "white", "center");
+                text("POWER CELL COLLECTION SYSTEM", W / 2, H * .39, 18, gold, "center");
+                text("Collect energy cells while restoring the conduit network.", W / 2, H * .47, 16, "white", "center");
                 button("START MISSION", W / 2 - 100, H * .57, 200, 50);
-                text("SOUND ENABLES AFTER YOUR FIRST CLICK", W / 2, H * .70, 12, "#8ebbd1", "center");
             }
             if (state === "playing") {
                 scale += (targetScale - scale) * .12;
-                hud(); blueprint(); wall(); drawBlocks(); drawHazards(); drawEffects();
+                hud(); blueprint(); wall(); drawBlocks(); drawCells(); drawHazards(); drawEffects();
                 panel(W * .35, H * .82, W * .62, 48);
                 text("BLOCKS " + blocks.length, W * .38, H * .82 + 29, 14, blue);
+                text("POWER CELLS " + cells.filter(c => c.active).length, W * .57, H * .82 + 29, 14, green);
                 text("SCALE " + scale.toFixed(2) + "x", W * .93, H * .82 + 29, 14, green, "right");
                 if (warning) text("⚠ COLLISION DANGER!", W / 2, H * .16, 20, red, "center");
-                text("DRAG OPPOSITE POLARITY BLOCKS TO CONNECT", W / 2, H * .95, 13, "#b7d8eb", "center");
+                text("COLLECT GREEN POWER CELLS • CONNECT OPPOSITE POLARITIES", W / 2, H * .95, 13, "#b7d8eb", "center");
             }
             if (state === "win" || state === "lose") {
                 text(state === "win" ? "LEVEL " + level + " COMPLETED!" : "POWER SYSTEM FAILED", W / 2, H * .35, 34, state === "win" ? green : red, "center");
@@ -224,6 +235,17 @@
         function blocked(x, y) {
             return walls.some(w => x > w.x - 22 && x < w.x + w.w + 22 && y > w.y - 22 && y < w.y + w.h + 22);
         }
+        function collectCells() {
+            cells.forEach(c => {
+                if (c.active && Math.hypot(selected.x - c.x, selected.y - c.y) < 38) {
+                    c.active = false;
+                    energy = Math.min(100, energy + c.value);
+                    score += c.value * 10;
+                    effects.push({ x: c.x, y: c.y, life: 25, color: green });
+                    cellSound();
+                }
+            });
+        }
         function down(x, y) {
             initAudio();
             if (state === "menu") { clickSound(); start(); return }
@@ -243,7 +265,7 @@
             if (dragging && selected) {
                 let nx = Math.max(45, Math.min(W - 45, x));
                 let ny = Math.max(H * .29, Math.min(H * .78, y));
-                if (!blocked(nx, ny)) { selected.x = nx; selected.y = ny }
+                if (!blocked(nx, ny)) { selected.x = nx; selected.y = ny; collectCells() }
             }
         }
         function up() {
@@ -269,10 +291,8 @@
         }
         function hitBlock(b) {
             if (!blocks.includes(b)) return;
-            b.health -= 18;
-            energy = Math.max(0, energy - 3);
-            effects.push({ x: b.x, y: b.y, life: 25, color: red });
-            shockSound();
+            b.health -= 18; energy = Math.max(0, energy - 3);
+            effects.push({ x: b.x, y: b.y, life: 25, color: red }); shockSound();
             if (b.health <= 0) {
                 blocks = blocks.filter(p => p !== b);
                 if (blocks.length === 0) { state = "win"; winSound() }
